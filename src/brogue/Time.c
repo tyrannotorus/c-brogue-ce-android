@@ -758,6 +758,8 @@ void discoverCell(const short x, const short y) {
         if (!cellHasTerrainFlag((pos){ x, y }, T_PATHING_BLOCKER)) {
             rogue.xpxpThisTurn++;
         }
+        // Commit discovery to memory
+        storeMemories(x, y);
     }
 }
 
