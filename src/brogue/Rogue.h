@@ -31,6 +31,14 @@
 #include <time.h>
 #include "PlatformDefines.h"
 
+// These flags aren't supported by Clang (only by GCC), so they have to be
+// disabled here instead of in the Makefile.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wstringop-truncation"
+#pragma GCC diagnostic ignored "-Wstringop-overread"
+#pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
+
 // unicode: comment this line to revert to ASCII
 #define USE_UNICODE
 
@@ -48,7 +56,6 @@
 
 #define WIZARD_MODE                     (rogue.mode == GAME_MODE_WIZARD)
 
-#define DEBUG                           if (WIZARD_MODE)
 #define MONSTERS_ENABLED                (!WIZARD_MODE || 1) // Quest room monsters can be generated regardless.
 #define ITEMS_ENABLED                   (!WIZARD_MODE || 1)
 
@@ -78,14 +85,16 @@
 // set to false to disable references to keystrokes (e.g. for a tablet port)
 #define KEYBOARD_LABELS true
 
-//#define BROGUE_ASSERTS        // introduces several assert()s -- useful to find certain array overruns and other bugs
 //#define AUDIT_RNG             // VERY slow, but sometimes necessary to debug out-of-sync recording errors
 //#define GENERATE_FONT_FILES   // Displays font in grid upon startup, which can be screen-captured into font files for PC.
 
-#ifdef BROGUE_ASSERTS
+#ifdef DEBUG_ENABLED
+#define DEBUG                   if (true)
 #include <assert.h>
+// introduces several assert()s -- useful to find certain array overruns and other bugs
 #define brogueAssert(x)         assert(x)
 #else
+#define DEBUG                   if (false)
 #define brogueAssert(x)
 #endif
 
@@ -1224,7 +1233,7 @@ enum tileFlags {
 #define NUMPAD_9            57
 #define PAGE_UP_KEY         63276
 #define PAGE_DOWN_KEY       63277
-#define PRINTSCREEN_KEY     '\054'
+#define SCREENSHOT_KEY      63237 // arbitrary; only needs to differ from the other key codes
 
 #define UNKNOWN_KEY         (128+19)
 
@@ -3271,7 +3280,7 @@ extern "C" {
     short reflectBolt(short targetX, short targetY, pos listOfCoordinates[], short kinkCell, boolean retracePath);
     void checkForMissingKeys(short x, short y);
     enum boltEffects boltEffectForItem(const item *theItem);
-    enum boltType boltForItem(const item *theItem);
+    enum boltType boltForItem(const const item *theItem);
     boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails);
     boolean zapBeckoning(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, short numCoordinates, pos coordinates[]);
     boolean nextTargetAfter(const item *theItem,

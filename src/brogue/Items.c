@@ -32,7 +32,7 @@
 #define MAGIC_POLARITY_NEUTRAL 0
 #define MAGIC_POLARITY_ANY 0
 
-item *initializeItem() {
+item *initializeItem(void) {
     short i;
     item *theItem;
 
@@ -422,7 +422,7 @@ short chooseKind(const itemTable *theTable, short numKinds) {
 // Places an item at (x,y) if provided or else a random location if they're 0. Inserts item into the floor list.
 item *placeItemAt(item *theItem, pos dest) {
     enum dungeonLayers layer;
-    char theItemName[DCOLS], buf[DCOLS];
+    char theItemName[DCOLS], buf[COLS * 2];
 
     // If no valid position is supplied by the caller, choose a random one instead.
     if (!isPosInMap(dest)) {
@@ -1018,7 +1018,7 @@ item *addItemToPack(item *theItem) {
     return theItem;
 }
 
-short numberOfItemsInPack() {
+short numberOfItemsInPack(void) {
     short theCount = 0;
     item *theItem;
     for(theItem = packItems->nextItem; theItem != NULL; theItem = theItem->nextItem) {
@@ -1027,7 +1027,7 @@ short numberOfItemsInPack() {
     return theCount;
 }
 
-char nextAvailableInventoryCharacter() {
+char nextAvailableInventoryCharacter(void) {
     boolean charTaken[26];
     short i;
     item *theItem;
@@ -1198,7 +1198,7 @@ void teleportFloorItem(item *theItem) {
     if (theItem != NULL) refreshDungeonCell(theItem->loc); // Draw at new location
 }
 
-void updateFloorItems() {
+void updateFloorItems(void) {
     short x, y;
     char buf[DCOLS*3], buf2[DCOLS*3];
     enum dungeonLayers layer;
@@ -1776,7 +1776,7 @@ void itemRunicName(const item *theItem, char *runicName) {
     }
 }
 
-static int enchantMagnitude() {
+static int enchantMagnitude(void) {
     return tableForItemCategory(SCROLL)[SCROLL_ENCHANTING].power;
 }
 
@@ -3196,7 +3196,7 @@ short numberOfMatchingPackItems(unsigned short categoryMask,
     return matchingItemCount;
 }
 
-void updateEncumbrance() {
+void updateEncumbrance(void) {
     short moveSpeed, attackSpeed;
 
     moveSpeed = player.info.movementSpeed;
@@ -3224,7 +3224,7 @@ float armorValueIfUnenchanted(const item *theItem) {
 }
 
 // Calculates the armor value to display to the player (estimated if the item is unidentified).
-float displayedArmorValue() {
+short displayedArmorValue() {
     if (!rogue.armor || (rogue.armor->flags & ITEM_IDENTIFIED)) {
         return ((float) player.info.defense) / 10;
     } else {
@@ -5660,7 +5660,7 @@ boolean chooseTarget(pos *returnLoc,
     short oldRNG;
     boolean stopAtTarget = (targetMode == AUTOTARGET_MODE_THROW);
     color trajColor;
-    bolt theBolt;
+    bolt theBolt = boltCatalog[BOLT_NONE];
 
     // choose the bolt and color to use for highlighting the path to the target
     if (theItem && (targetMode == AUTOTARGET_MODE_USE_STAFF_OR_WAND)
@@ -5676,7 +5676,6 @@ boolean chooseTarget(pos *returnLoc,
         trajColor = red;
     } else {
         trajColor = white;
-        theBolt = boltCatalog[BOLT_NONE];
     }
 
     normColor(&trajColor, 100, 10);
@@ -6479,7 +6478,7 @@ void relabel(item *theItem) {
 
 // If the most recently equipped item caused another item to be unequiped, is
 // uncursed, and both haven't left the inventory since, swap them back.
-void swapLastEquipment() {
+void swapLastEquipment(void) {
     item *theItem;
     unsigned char command[10];
 
@@ -6913,7 +6912,7 @@ static short lotteryDraw(short *frequencies, short itemCount) {
     return 0;
 }
 
-short chooseVorpalEnemy() {
+short chooseVorpalEnemy(void) {
     short i, frequencies[MONSTER_CLASS_COUNT];
     for (i = 0; i < MONSTER_CLASS_COUNT; i++) {
         if (monsterClassCatalog[i].maxDepth <= 0
@@ -6965,7 +6964,7 @@ void updateIdentifiableItem(item *theItem) {
     }
 }
 
-void updateIdentifiableItems() {
+void updateIdentifiableItems(void) {
     item *theItem;
     for (theItem = packItems->nextItem; theItem != NULL; theItem = theItem->nextItem) {
         updateIdentifiableItem(theItem);
@@ -7574,7 +7573,7 @@ void unequip(item *theItem) {
     playerTurnEnded();
 }
 
-static boolean canDrop() {
+static boolean canDrop(void) {
     if (cellHasTerrainFlag(player.loc, T_OBSTRUCTS_ITEMS)) {
         return false;
     }
@@ -7720,7 +7719,7 @@ item *dropItem(item *theItem) {
     }
 }
 
-void recalculateEquipmentBonuses() {
+void recalculateEquipmentBonuses(void) {
     fixpt enchant;
     item *theItem;
     if (rogue.weapon) {
@@ -7885,7 +7884,7 @@ boolean unequipItem(item *theItem, boolean force) {
     return true;
 }
 
-void updateRingBonuses() {
+void updateRingBonuses(void) {
     short i;
     item *rings[2] = {rogue.ringLeft, rogue.ringRight};
 
@@ -7936,7 +7935,7 @@ void updateRingBonuses() {
     }
 }
 
-void updatePlayerRegenerationDelay() {
+void updatePlayerRegenerationDelay(void) {
     short maxHP;
     long turnsForFull; // In thousandths of a turn.
     maxHP = player.info.maxHP;
@@ -7990,7 +7989,7 @@ static void resetItemTableEntry(itemTable *theEntry) {
     theEntry->callTitle[0] = '\0';
 }
 
-void shuffleFlavors() {
+void shuffleFlavors(void) {
     short i, j, randIndex, randNumber;
     char buf[COLS];
 

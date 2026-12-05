@@ -420,7 +420,7 @@ void initializeGender(creature *monst) {
 }
 
 /// @brief Sets the character used to represent the player in the game, based on the game mode
-void setPlayerDisplayChar() {
+void setPlayerDisplayChar(void) {
     if (rogue.mode == GAME_MODE_EASY) {
         player.info.displayChar = G_DEMON;
     } else {
@@ -922,9 +922,10 @@ void fadeInMonster(creature *monst) {
     enum displayGlyph displayChar;
     getCellAppearance(monst->loc, &displayChar, &fColor, &bColor);
     flashMonster(monst, &bColor, 100);
+    refreshDungeonCell(monst->loc);
 }
 
-creatureList createCreatureList() {
+creatureList createCreatureList(void) {
     creatureList list;
     list.head = NULL;
     return list;
@@ -1084,7 +1085,7 @@ static boolean summonMinions(creature *summoner) {
 }
 
 // Generates and places monsters for the level.
-void populateMonsters() {
+void populateMonsters(void) {
     if (!MONSTERS_ENABLED) {
         return;
     }
@@ -1128,7 +1129,7 @@ boolean getRandomMonsterSpawnLocation(short *x, short *y) {
     return true;
 }
 
-void spawnPeriodicHorde() {
+void spawnPeriodicHorde(void) {
     creature *monst;
     short x, y;
 
@@ -3740,7 +3741,7 @@ boolean moveMonster(creature *monst, short dx, short dy) {
     newY = y + dy;
 
     if (!coordinatesAreInMap(newX, newY)) {
-        //DEBUG printf("\nProblem! Monster trying to move more than one space at a time.");
+        DEBUG printf("\nProblem! Monster trying to move outside the map.");
         return false;
     }
 

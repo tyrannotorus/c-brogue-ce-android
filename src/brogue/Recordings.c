@@ -49,7 +49,7 @@ static void recordChar(unsigned char c) {
     }
 }
 
-void considerFlushingBufferToFile() {
+void considerFlushingBufferToFile(void) {
     if (recordingBufferIdx >= INPUT_RECORD_BUFFER_THRESHOLD) {
         flushBufferToFile();
     }
@@ -144,7 +144,7 @@ void recordKeystroke(int keystroke, boolean controlKey, boolean shiftKey) {
     recordEvent(&theEvent);
 }
 
-void cancelKeystroke() {
+void cancelKeystroke(void) {
     brogueAssert(recordingBufferIdx >= 3);
     recordingBufferIdx -= 3; // a keystroke is encoded into 3 bytes
     recordingLocation -= 3;
@@ -220,7 +220,7 @@ static void writeHeaderInfo(char *path) {
     }
 }
 
-void flushBufferToFile() {
+void flushBufferToFile(void) {
     if (rogue.playbackMode) {
         return;
     }
@@ -248,7 +248,7 @@ void flushBufferToFile() {
     recordingBufferIdx = 0;
 }
 
-void fillBufferFromFile() {
+void fillBufferFromFile(void) {
 //  short i;
     FILE *recordFile = fopen(currentFilePath, "rb");
     if (recordFile == NULL) {
@@ -266,7 +266,7 @@ void fillBufferFromFile() {
     recordingBufferIdx = 0;
 }
 
-static unsigned char recallChar() {
+static unsigned char recallChar(void) {
     unsigned char c;
     if (recordingLocation >= saveFileLength
         || recordingBufferIdx >= recordingBufferLength) {
@@ -306,7 +306,7 @@ simply be the result of a bug.\n\n\
 If this is a different computer from the one on which the recording was saved, the recording \
 might succeed on the original computer."
 
-static void playbackPanic() {
+static void playbackPanic(void) {
 
     if (!rogue.playbackOOS) {
         rogue.playbackFastForward = false;
@@ -387,7 +387,7 @@ void recallEvent(rogueEvent *event) {
     event->shiftKey =   (c & Fl(2)) ? true : false;
 }
 
-static void loadNextAnnotation() {
+static void loadNextAnnotation(void) {
     unsigned long currentReadTurn;
     short i;
     FILE *annotationFile;
@@ -437,9 +437,9 @@ static void loadNextAnnotation() {
     fclose(annotationFile);
 }
 
-void displayAnnotation() {
+void displayAnnotation(void) {
     if (rogue.playbackMode
-        && rogue.playerTurnNumber == rogue.nextAnnotationTurn) {
+        && rogue.playerTurnNumber >= rogue.nextAnnotationTurn) {
 
         if (!rogue.playbackFastForward) {
             refreshSideBar(-1, -1, false);
@@ -467,13 +467,12 @@ static boolean getPatchVersion(char *versionString, unsigned short *patchVersion
 
 // creates a game recording file, or if in playback mode,
 // initializes based on and starts reading from the recording file
-void initRecording() {
+void initRecording(void) {
     if (currentFilePath[0] == '\0') {
         return;
     }
 
     short i;
-    enum gameMode mode;
     unsigned short recPatch;
     char buf[1000], *versionString = rogue.versionString;
     FILE *recordFile;
@@ -584,7 +583,7 @@ void OOSCheck(unsigned long x, short numberOfBytes) {
 }
 
 // compare a random number once per player turn so we instantly know if we are out of sync during playback
-void RNGCheck() {
+void RNGCheck(void) {
     short oldRNG;
     unsigned long randomNumber;
 
@@ -601,7 +600,7 @@ void RNGCheck() {
     rogue.RNG = oldRNG;
 }
 
-static boolean unpause() {
+static boolean unpause(void) {
     if (rogue.playbackOOS) {
         flashTemporaryAlert(" Out of sync ", 2000);
     } else if (rogue.playbackPaused) {
@@ -611,9 +610,9 @@ static boolean unpause() {
     return false;
 }
 
-#define PLAYBACK_HELP_LINE_COUNT    20
+#define PLAYBACK_HELP_LINE_COUNT    21
 
-static void printPlaybackHelpScreen() {
+static void printPlaybackHelpScreen(void) {
     short i, j;
     screenDisplayBuffer dbuf;
     char helpText[PLAYBACK_HELP_LINE_COUNT][80] = {
@@ -626,6 +625,7 @@ static void printPlaybackHelpScreen() {
         "               >: ****go to next level",
         "             0-9: ****skip to specified turn number",
         "l or right arrow: ****advance one turn (shift for 5 turns; control for 20)",
+        " h or left arrow: ****rewind one turn (shift for 5 turns; control for 20)",
         "",
         "           <tab>: ****enable or disable omniscience",
         "          return: ****examine surroundings",
@@ -669,7 +669,7 @@ static void printPlaybackHelpScreen() {
     restoreDisplayBuffer(&rbuf);
 }
 
-static void resetPlayback() {
+static void resetPlayback(void) {
     boolean omniscient, stealth, trueColors;
 
     omniscient = rogue.playbackOmniscience;
@@ -815,7 +815,7 @@ static void promptToAdvanceToLocation(short keystroke) {
     }
 }
 
-void pausePlayback() {
+void pausePlayback(void) {
     //short oldRNG;
     if (!rogue.playbackPaused) {
         rogue.playbackPaused = true;
@@ -1166,7 +1166,7 @@ static void getDefaultFilePath(char *defaultPath, boolean gameOver) {
     }
 }
 
-void saveGameNoPrompt() {
+void saveGameNoPrompt(void) {
     char filePath[BROGUE_FILENAME_MAX], defaultPath[BROGUE_FILENAME_MAX];
     if (rogue.playbackMode) {
         return;
@@ -1183,7 +1183,7 @@ void saveGameNoPrompt() {
 }
 #define MAX_TEXT_INPUT_FILENAME_LENGTH (COLS - 12) // max length including the suffix
 
-void saveGame() {
+void saveGame(void) {
     char filePathWithoutSuffix[BROGUE_FILENAME_MAX - sizeof(GAME_SUFFIX)], filePath[BROGUE_FILENAME_MAX], defaultPath[BROGUE_FILENAME_MAX];
     boolean askAgain;
 
@@ -1286,7 +1286,7 @@ static void copyFile(char *fromFilePath, char *toFilePath, unsigned long fromFil
 }
 
 // at the end of loading a saved game, this function transitions into active play mode.
-void switchToPlaying() {
+void switchToPlaying(void) {
     char lastGamePath[BROGUE_FILENAME_MAX];
 
     getAvailableFilePath(lastGamePath, LAST_GAME_NAME, GAME_SUFFIX);
@@ -1313,7 +1313,7 @@ void switchToPlaying() {
 }
 
 // Return whether the load was cancelled by an event
-boolean loadSavedGame() {
+boolean loadSavedGame(void) {
     unsigned long progressBarInterval;
     unsigned long previousRecordingLocation;
     rogueEvent theEvent;
@@ -1435,7 +1435,7 @@ static boolean selectFile(char *prompt, char *defaultName, char *suffix) {
     return retval;
 }
 
-void parseFile() {
+void parseFile(void) {
     FILE *descriptionFile;
     unsigned long oldFileLoc, oldRecLoc, oldLength, oldBufLoc, i, numTurns, numDepths, fileLength, startLoc;
     uint64_t seed;
