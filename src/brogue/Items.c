@@ -4343,12 +4343,15 @@ void checkForMissingKeys(short x, short y) {
 static void beckonMonster(creature *monst, pos to, short numCoordinates, pos coordinates[]) {
     bolt theBolt = boltCatalog[BOLT_BLINKING];
 
-    if (monst->bookkeepingFlags & MB_CAPTIVE) {
-        freeCaptive(monst);
-    }
     pos from = monst->loc;
     theBolt.magnitude = max(1, (distanceBetween(to, from) - 2) / 2);
     zapBeckoning(from, to, &theBolt, false, numCoordinates, coordinates);
+
+    // Free a captive after it moves, so it drops its item where it lands.
+    if ((monst->bookkeepingFlags & MB_CAPTIVE) && !(monst->bookkeepingFlags & MB_IS_DYING)) {
+        freeCaptive(monst);
+    }
+
     if (monst->ticksUntilTurn < player.attackSpeed+1) {
         monst->ticksUntilTurn = player.attackSpeed+1;
     }
@@ -4487,10 +4490,10 @@ static boolean updateBolt(bolt *theBolt, creature *caster, short x, short y,
                 break;
             case BE_TELEPORT:
                 if (!(monst->info.flags & MONST_IMMOBILE)) {
-                    if (monst->bookkeepingFlags & MB_CAPTIVE) {
+                    teleport(monst, INVALID_POS, false);
+                    if ((monst->bookkeepingFlags & MB_CAPTIVE) && !(monst->bookkeepingFlags & MB_IS_DYING)) {
                         freeCaptive(monst);
                     }
-                    teleport(monst, INVALID_POS, false);
                 }
                 break;
             case BE_BECKONING:
