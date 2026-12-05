@@ -3280,7 +3280,7 @@ extern "C" {
     short reflectBolt(short targetX, short targetY, pos listOfCoordinates[], short kinkCell, boolean retracePath);
     void checkForMissingKeys(short x, short y);
     enum boltEffects boltEffectForItem(const item *theItem);
-    enum boltType boltForItem(const const item *theItem);
+    enum boltType boltForItem(const item *theItem);
     boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails);
     boolean zapBeckoning(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, short numCoordinates, pos coordinates[]);
     boolean nextTargetAfter(const item *theItem,
@@ -3451,7 +3451,7 @@ extern "C" {
     short armorStealthAdjustment(const item *theArmor);
     short currentStealthRange(void);
 
-    void considerFlushingBufferToFile();
+    void considerFlushingBufferToFile(void);
     void initRecording(void);
     void flushBufferToFile(void);
     void fillBufferFromFile(void);

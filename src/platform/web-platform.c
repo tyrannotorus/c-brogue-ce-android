@@ -48,14 +48,14 @@ static unsigned char outputBuffer[OUTPUT_BUFFER_SIZE];
 static int outputBufferPos = 0;
 static int refreshScreenOnly = 0;
 
-static void gameLoop();
-static void openLogfile();
-static void closeLogfile();
+static void gameLoop(void);
+static void openLogfile(void);
+static void closeLogfile(void);
 static void writeToLog(const char *msg);
-static void setupSockets();
+static void setupSockets(void);
 static int readFromSocket(unsigned char *buf, int size);
 static void writeToSocket(unsigned char *buf, int size);
-static void flushOutputBuffer();
+static void flushOutputBuffer(void);
 
 static void gameLoop(void) {
     openLogfile();
@@ -213,7 +213,7 @@ static void sendStatusUpdate(void) {
 }
 
 // Pause by doing a blocking poll on the socket
-static boolean web_pauseForMilliseconds(short milliseconds) {
+static boolean web_pauseForMilliseconds(short milliseconds, struct PauseBehavior pb) {
     fd_set input;
     struct timeval timeout;
 
@@ -300,8 +300,8 @@ static void web_notifyEvent(short eventId, int data1, int data2, const char *str
     statusOutputBuffer[6] = data1;
     statusOutputBuffer[7] = rogue.depthLevel >> 8 & 0xff;
     statusOutputBuffer[8] = rogue.depthLevel;
-    statusOutputBuffer[9] = rogue.easyMode >> 8 & 0xff;
-    statusOutputBuffer[10] = rogue.easyMode;
+    statusOutputBuffer[9] = rogue.mode >> 8 & 0xff;
+    statusOutputBuffer[10] = rogue.mode;
     statusOutputBuffer[11] = rogue.gold >> 24 & 0xff;
     statusOutputBuffer[12] = rogue.gold >> 16 & 0xff;
     statusOutputBuffer[13] = rogue.gold >> 8 & 0xff;

@@ -3224,7 +3224,7 @@ float armorValueIfUnenchanted(const item *theItem) {
 }
 
 // Calculates the armor value to display to the player (estimated if the item is unidentified).
-short displayedArmorValue() {
+float displayedArmorValue(void) {
     if (!rogue.armor || (rogue.armor->flags & ITEM_IDENTIFIED)) {
         return ((float) player.info.defense) / 10;
     } else {
