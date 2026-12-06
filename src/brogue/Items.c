@@ -2089,6 +2089,11 @@ void itemDetails(char *buf, const item *theItem) {
                             (strengthModifier(theItem) > 0 ? "excess" : "inadequate"));
                     strcat(buf, buf2);
                 }
+                // Is neither of the above two conditionals true? Add a space to compensate for the lack of a trailing space
+                // in the item's description from the itemTable and the lack of a leading space in the next piece of text.
+                if (!((theItem->enchant1 > 0 && (theItem->flags & ITEM_MAGIC_DETECTED)) || strengthModifier(theItem))) {
+                    strcat(buf, " ");
+                }
 
                 if (theItem->category & WEAPON) {
                     sprintf(buf2, "It will reveal its secrets if you defeat %i%s %s with it. ",
@@ -2486,6 +2491,8 @@ void itemDetails(char *buf, const item *theItem) {
                         new == 0 ? "" : ", with your current rings,",
                         FP_DIV(staffChargeDuration(theItem), 10 * ringWisdomMultiplier(new * FP_FACTOR)));
                 strcat(buf, buf2);
+            } else {
+                strcat(buf, " ");
             }
 
             if (theItem->lastUsed[0] > 0 && theItem->lastUsed[1] > 0 && theItem->lastUsed[2] > 0) {
