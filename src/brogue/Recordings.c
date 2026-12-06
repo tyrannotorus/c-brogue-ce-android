@@ -98,6 +98,8 @@ static void recordNumber(unsigned long number, short numberOfBytes) {
 // All other events: Event type, x-coordinate of the event, y-coordinate of the event, modifier flags. (4 bytes.)
 // Note: these must be sanitized, because user input may contain more than one byte per parameter.
 void recordEvent(rogueEvent *event) {
+    considerFlushingBufferToFile();
+
     unsigned char c;
 
     if (rogue.playbackMode) {
