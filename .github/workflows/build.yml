@@ -52,6 +52,7 @@ jobs:
 
     - name: "Compile and install dependencies"
       run: |
+        brew update
         if [ -d sdl3-cellar ]; then
           cp -r sdl3-cellar $(brew --cellar)/sdl3
           brew link sdl3
