@@ -108,6 +108,9 @@ static configField* setupFieldEntries(configParams* config) {
         {NULL}};
 
     configField* entries = malloc(sizeof(fieldDescriptors));
+    if (!entries) {
+        return NULL;
+    }
     memcpy(entries, fieldDescriptors, sizeof(fieldDescriptors));
     return entries;
 }
@@ -218,11 +221,17 @@ static char* readRawConfigFile(void) {
         return NULL;
     }
 
-    fseek(jsonFile, 0, SEEK_END);
+    if (fseek(jsonFile, 0, SEEK_END) != 0) {
+        fclose(jsonFile);
+        return NULL;
+    }
     long fileSize = ftell(jsonFile);
-    fseek(jsonFile, 0, SEEK_SET);
+    if (fileSize < 0 || fseek(jsonFile, 0, SEEK_SET) != 0) {
+        fclose(jsonFile);
+        return NULL;
+    }
 
-    char* buffer = (char*)malloc(fileSize + 1);
+    char* buffer = (char*)malloc((size_t)fileSize + 1);
 
     if (!buffer) {
         fclose(jsonFile);
@@ -230,10 +239,10 @@ static char* readRawConfigFile(void) {
         return NULL;
     }
 
-    size_t len = fread(buffer, 1, fileSize, jsonFile);
+    size_t len = fread(buffer, 1, (size_t)fileSize, jsonFile);
     fclose(jsonFile);
 
-    if (len < fileSize) {
+    if (len < (size_t)fileSize) {
         fprintf(stderr, "ERROR: Failed to read entire file.  Attempting to continue.\n");
     }
 
@@ -269,7 +278,6 @@ static cJSON *readAndParseJsonConfig(configField *entries) {
         root = cJSON_CreateObject();
     } else {
         root = cJSON_Parse(jsonString);
-        free(jsonString);
     }
 
     if (!root) {
@@ -279,6 +287,7 @@ static cJSON *readAndParseJsonConfig(configField *entries) {
         } else {
             fprintf(stderr, "\nFailed to parse JSON.\n");
         }
+        free(jsonString);
 
         // Save old config file so the user can fix it
         time_t timestamp = time(NULL);
@@ -294,6 +303,8 @@ static cJSON *readAndParseJsonConfig(configField *entries) {
 
         return NULL;
     }
+
+    free(jsonString);
 
 
     // Read the config items from the JSON
@@ -318,6 +329,7 @@ void loadSettingsFromConfig(void) {
 
     // Cleanup
     cJSON_Delete(root);
+    free(entries);
 }
 
 void writeSettingsToConfig(void) {
@@ -334,10 +346,13 @@ void writeSettingsToConfig(void) {
     // Insert the config into the JSON structure and write it to the file
     if (writeEntriesToJson(root, entries)) {
         char *jsonString = cJSON_Print(root);
-        writeRawConfigFile(jsonString);
-        free(jsonString);
+        if (jsonString) {
+            writeRawConfigFile(jsonString);
+            free(jsonString);
+        }
     }
 
     // Cleanup
     cJSON_Delete(root);
+    free(entries);
 }
