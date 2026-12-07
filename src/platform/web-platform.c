@@ -48,16 +48,16 @@ static unsigned char outputBuffer[OUTPUT_BUFFER_SIZE];
 static int outputBufferPos = 0;
 static int refreshScreenOnly = 0;
 
-static void gameLoop();
-static void openLogfile();
-static void closeLogfile();
+static void gameLoop(void);
+static void openLogfile(void);
+static void closeLogfile(void);
 static void writeToLog(const char *msg);
-static void setupSockets();
+static void setupSockets(void);
 static int readFromSocket(unsigned char *buf, int size);
 static void writeToSocket(unsigned char *buf, int size);
-static void flushOutputBuffer();
+static void flushOutputBuffer(void);
 
-static void gameLoop() {
+static void gameLoop(void) {
     openLogfile();
     writeToLog("Logfile started\n");
 
@@ -70,7 +70,7 @@ static void gameLoop() {
     exit(statusCode);
 }
 
-static void openLogfile() {
+static void openLogfile(void) {
     logfile = fopen("brogue-web.txt", "a");
     if (logfile == NULL)
     {
@@ -78,7 +78,7 @@ static void openLogfile() {
     }
 }
 
-static void closeLogfile() {
+static void closeLogfile(void) {
     fclose(logfile);
 }
 
@@ -87,7 +87,7 @@ static void writeToLog(const char *msg) {
     fflush(logfile);
 }
 
-static void setupSockets() {
+static void setupSockets(void) {
     struct sockaddr_un addr_read;
 
     // Open read socket (from external)
@@ -112,7 +112,7 @@ int readFromSocket(unsigned char *buf, int size) {
     return recvfrom(rfd, buf, size, 0, NULL, NULL);
 }
 
-static void flushOutputBuffer() {
+static void flushOutputBuffer(void) {
     char msg[80];
     int no_bytes_sent;
 
@@ -177,7 +177,7 @@ static void web_plotChar(enum displayGlyph inputChar,
     writeToSocket(outputBuffer, OUTPUT_SIZE);
 }
 
-static void sendStatusUpdate() {
+static void sendStatusUpdate(void) {
     unsigned char statusOutputBuffer[OUTPUT_SIZE];
     unsigned long statusValues[STATUS_TYPES_NUMBER];
     int i, j;
@@ -213,7 +213,7 @@ static void sendStatusUpdate() {
 }
 
 // Pause by doing a blocking poll on the socket
-static boolean web_pauseForMilliseconds(short milliseconds) {
+static boolean web_pauseForMilliseconds(short milliseconds, struct PauseBehavior pb) {
     fd_set input;
     struct timeval timeout;
 
@@ -300,8 +300,8 @@ static void web_notifyEvent(short eventId, int data1, int data2, const char *str
     statusOutputBuffer[6] = data1;
     statusOutputBuffer[7] = rogue.depthLevel >> 8 & 0xff;
     statusOutputBuffer[8] = rogue.depthLevel;
-    statusOutputBuffer[9] = rogue.easyMode >> 8 & 0xff;
-    statusOutputBuffer[10] = rogue.easyMode;
+    statusOutputBuffer[9] = rogue.mode >> 8 & 0xff;
+    statusOutputBuffer[10] = rogue.mode;
     statusOutputBuffer[11] = rogue.gold >> 24 & 0xff;
     statusOutputBuffer[12] = rogue.gold >> 16 & 0xff;
     statusOutputBuffer[13] = rogue.gold >> 8 & 0xff;

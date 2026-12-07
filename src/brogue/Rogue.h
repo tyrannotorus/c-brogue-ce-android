@@ -31,14 +31,22 @@
 #include <time.h>
 #include "PlatformDefines.h"
 
+// These flags aren't supported by Clang (only by GCC), so they have to be
+// disabled here instead of in the Makefile.
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wstringop-truncation"
+#pragma GCC diagnostic ignored "-Wstringop-overread"
+#pragma GCC diagnostic ignored "-Wstringop-overflow"
+#endif
+
 // unicode: comment this line to revert to ASCII
 #define USE_UNICODE
 
 // Brogue version number (for main engine)
 #define BROGUE_MAJOR 1
-#define BROGUE_MINOR 15
-#define BROGUE_PATCH 1
-#define BROGUE_BUILD 9
+#define BROGUE_MINOR 16
+#define BROGUE_PATCH 0
+#define BROGUE_BUILD 1
 
 // Expanding a macro as a string constant requires two levels of macros
 #define _str(x) #x
@@ -49,7 +57,6 @@
 
 #define WIZARD_MODE                     (rogue.mode == GAME_MODE_WIZARD)
 
-#define DEBUG                           if (WIZARD_MODE)
 #define MONSTERS_ENABLED                (!WIZARD_MODE || 1) // Quest room monsters can be generated regardless.
 #define ITEMS_ENABLED                   (!WIZARD_MODE || 1)
 
@@ -79,14 +86,16 @@
 // set to false to disable references to keystrokes (e.g. for a tablet port)
 #define KEYBOARD_LABELS true
 
-//#define BROGUE_ASSERTS        // introduces several assert()s -- useful to find certain array overruns and other bugs
 //#define AUDIT_RNG             // VERY slow, but sometimes necessary to debug out-of-sync recording errors
 //#define GENERATE_FONT_FILES   // Displays font in grid upon startup, which can be screen-captured into font files for PC.
 
-#ifdef BROGUE_ASSERTS
+#ifdef DEBUG_ENABLED
+#define DEBUG                   if (true)
 #include <assert.h>
+// introduces several assert()s -- useful to find certain array overruns and other bugs
 #define brogueAssert(x)         assert(x)
 #else
+#define DEBUG                   if (false)
 #define brogueAssert(x)
 #endif
 
@@ -187,8 +196,8 @@ typedef struct windowpos {
 
 #define MACHINES_BUFFER_LENGTH  200
 
-#define INPUT_RECORD_BUFFER     1000        // the threshold size before flushing the record buffer to disk
-#define INPUT_RECORD_BUFFER_MAX_SIZE 1100   // the maximum size of the record buffer
+#define INPUT_RECORD_BUFFER_THRESHOLD 1000   // the threshold size before flushing the record buffer to disk
+#define INPUT_RECORD_BUFFER_MAX_SIZE  1100   // the maximum size of the record buffer
 #define DEFAULT_PLAYBACK_DELAY  50
 
 #define HIGH_SCORES_COUNT       30
@@ -196,6 +205,10 @@ typedef struct windowpos {
 // color escapes
 #define COLOR_ESCAPE            25
 #define COLOR_VALUE_INTERCEPT   25
+
+#define MIN_PLAYBACK_DELAY      1
+#define MAX_PLAYBACK_DELAY      3000
+
 
 // variants supported in this code base
 enum gameVariant {
@@ -355,7 +368,6 @@ enum eventTypes {
     RIGHT_MOUSE_UP,
     MOUSE_ENTERED_CELL,
     RNG_CHECK,
-    SAVED_GAME_LOADED,
     END_OF_RECORDING,
     EVENT_ERROR,
     NUMBER_OF_EVENT_TYPES, // unused
@@ -549,13 +561,8 @@ enum tileType {
     MACHINE_FLOOD_WATER_DORMANT,
     MACHINE_FLOOD_WATER_SPREADING,
     MACHINE_MUD_DORMANT,
-    ICE_DEEP,
-    ICE_DEEP_MELT,
-    ICE_SHALLOW,
-    ICE_SHALLOW_MELT,
 
     HOLE,
-    HOLE_GLOW,
     HOLE_EDGE,
     FLOOD_WATER_DEEP,
     FLOOD_WATER_SHALLOW,
@@ -1052,7 +1059,6 @@ enum monsterTypes {
     MK_WINGED_GUARDIAN,
     MK_CHARM_GUARDIAN,
     MK_WARDEN_OF_YENDOR,
-    MK_ELDRITCH_TOTEM,
     MK_MIRRORED_TOTEM,
 
     MK_UNICORN,
@@ -1129,6 +1135,11 @@ enum tileFlags {
 #define FAINT_THRESHOLD                     50
 #define MAX_EXP_LEVEL                       20
 #define MAX_EXP                             100000000L
+
+// antigrind measures
+#define STARVE_DAMAGE_TURNS_TO_RAMP         150 // average of the monster spawn fuse (125-175)
+#define STARVE_DAMAGE_DERAMP_FREQUENCY      1   // increase to make starvation damage decay slower
+#define STARVE_DAMAGE_RAMP_AMOUNT           1
 
 #define XPXP_NEEDED_FOR_TELEPATHIC_BOND     1400 // XPXP required to enable telepathic awareness with the ally
 
@@ -1225,7 +1236,7 @@ enum tileFlags {
 #define NUMPAD_9            57
 #define PAGE_UP_KEY         63276
 #define PAGE_DOWN_KEY       63277
-#define PRINTSCREEN_KEY     '\054'
+#define SCREENSHOT_KEY      63237 // arbitrary; only needs to differ from the other key codes
 
 #define UNKNOWN_KEY         (128+19)
 
@@ -1611,15 +1622,6 @@ enum dungeonFeatureTypes {
     DF_HOLE_2,
     DF_HOLE_DRAIN,
 
-    DF_DEEP_WATER_FREEZE,
-    DF_ALGAE_1_FREEZE,
-    DF_ALGAE_2_FREEZE,
-    DF_DEEP_WATER_MELTING,
-    DF_DEEP_WATER_THAW,
-    DF_SHALLOW_WATER_FREEZE,
-    DF_SHALLOW_WATER_MELTING,
-    DF_SHALLOW_WATER_THAW,
-
     DF_POISON_GAS_CLOUD,
     DF_CONFUSION_GAS_TRAP_CLOUD,
     DF_NET,
@@ -1637,8 +1639,6 @@ enum dungeonFeatureTypes {
 
     // other items
     DF_ARMOR_IMMOLATION,
-    DF_STAFF_HOLE,
-    DF_STAFF_HOLE_EDGE,
 
     // commutation altar
     DF_ALTAR_COMMUTE,
@@ -1662,7 +1662,6 @@ enum dungeonFeatureTypes {
     // throwing tutorial -- button in chasm
     DF_CAGE_DISAPPEARS,
     DF_MEDIUM_HOLE,
-    DF_MEDIUM_LAVA_POND,
     DF_MACHINE_PRESSURE_PLATE_USED,
 
     // rat trap
@@ -1730,7 +1729,6 @@ enum dungeonFeatureTypes {
     DF_WORM_TUNNEL_MARKER_DORMANT,
     DF_WORM_TUNNEL_MARKER_ACTIVE,
     DF_GRANITE_CRUMBLES,
-    DF_WALL_OPEN,
 
     // the room gradually darkens
     DF_DARKENING_FLOOR,
@@ -1938,7 +1936,7 @@ enum terrainFlagCatalog {
     T_IS_FIRE                       = Fl(11),       // terrain is a type of fire; ignites neighboring flammable cells
     T_ENTANGLES                     = Fl(12),       // entangles players and monsters like a spiderweb
     T_IS_DEEP_WATER                 = Fl(13),       // steals items 50% of the time and moves them around randomly
-    T_CAUSES_DAMAGE                 = Fl(14),       // anything on the tile takes max(1-2, 10%) damage per turn
+    T_CAUSES_DAMAGE                 = Fl(14),       // anything on the tile takes max(1, 1/15 maxHP) damage per turn
     T_CAUSES_NAUSEA                 = Fl(15),       // any creature on the tile becomes nauseous
     T_CAUSES_PARALYSIS              = Fl(16),       // anything caught on this tile is paralyzed
     T_CAUSES_CONFUSION              = Fl(17),       // causes creatures on this tile to become confused
@@ -2011,7 +2009,6 @@ enum statusEffects {
     STATUS_NUTRITION,
     STATUS_ENTERS_LEVEL_IN,
     STATUS_ENRAGED, // temporarily ignores normal MA_AVOID_CORRIDORS behavior
-    STATUS_MAGICAL_FEAR,
     STATUS_ENTRANCED,
     STATUS_DARKNESS,
     STATUS_LIFESPAN_REMAINING,
@@ -2089,6 +2086,7 @@ enum monsterBehaviorFlags {
     MONST_NOT_LISTED_IN_SIDEBAR     = Fl(27),   // monster doesn't show up in the sidebar
     MONST_GETS_TURN_ON_ACTIVATION   = Fl(28),   // monster never gets a turn, except when its machine is activated
     MONST_ALWAYS_USE_ABILITY        = Fl(29),   // monster will never fail to use special ability if eligible (no random factor)
+                                                // summoning does NOT respect MONST_ALWAYS_USE_ABILITY
     MONST_NO_POLYMORPH              = Fl(30),   // monster cannot result from a polymorph spell (liches, phoenixes and Warden of Yendor)
 
     NEGATABLE_TRAITS                = (MONST_INVISIBLE | MONST_DEFEND_DEGRADE_WEAPON | MONST_IMMUNE_TO_WEAPONS | MONST_FLIES
@@ -2109,7 +2107,7 @@ typedef struct monsterBehavior {
 enum monsterAbilityFlags {
     MA_HIT_HALLUCINATE              = Fl(0),    // monster can hit to cause hallucinations
     MA_HIT_STEAL_FLEE               = Fl(1),    // monster can steal an item and then run away
-    MA_HIT_BURN                     = Fl(2),    // monster can hit to set you on fire
+    MA_HIT_BURN                     = Fl(2),    // monster can hit to set its target on fire
     MA_ENTER_SUMMONS                = Fl(3),    // monster will "become" its summoned leader, reappearing when that leader is defeated (phylactery, phoenix egg, vampire)
     MA_HIT_DEGRADE_ARMOR            = Fl(4),    // monster damages armor
     MA_CAST_SUMMON                  = Fl(5),    // requires that there be one or more summon hordes with this monster type as the leader
@@ -2299,8 +2297,8 @@ typedef struct creature {
     short turnsSpentStationary;         // how many (subjective) turns it's been since the creature moved between tiles
     short flashStrength;                // monster will flash soon; this indicates the percent strength of flash
     color flashColor;                   // the color that the monster will flash
-    short status[NUMBER_OF_STATUS_EFFECTS];
-    short maxStatus[NUMBER_OF_STATUS_EFFECTS]; // used to set the max point on the status bars
+    int status[NUMBER_OF_STATUS_EFFECTS];
+    int maxStatus[NUMBER_OF_STATUS_EFFECTS]; // used to set the max point on the status bars
     unsigned long bookkeepingFlags;
     short spawnDepth;                   // keep track of the depth of the machine to which they relate (for activation monsters)
     short machineHome;                  // monsters that spawn in a machine keep track of the machine number here (for activation monsters)
@@ -2352,7 +2350,9 @@ enum featTypes {
     FEAT_JELLYMANCER,
     FEAT_DRAGONSLAYER,
     FEAT_PALADIN,
-    FEAT_TONE
+    FEAT_TONE,
+    FEAT_MIRROR_IMAGE,
+    FEAT_ESOTERIC
 };
 
 enum exitStatus {
@@ -2472,6 +2472,8 @@ typedef struct playerCharacter {
     unsigned long goldGenerated;        // how much gold has been generated on the levels, not counting gold held by monsters
     short strength;
     unsigned short monsterSpawnFuse;    // how much longer till a random monster spawns
+    short starveDamage;                 // antigrind: made increasable to prevent games being infinitely extendable
+    unsigned long starvedTurnNumber;    // antigrind: marks the first turn each time the player starves
 
     item *weapon;
     item *armor;
@@ -2723,7 +2725,6 @@ enum machineTypes {
     MT_KEY_GUARDIAN_GAUNTLET_ROOM,
     MT_KEY_GUARDIAN_CORRIDOR_ROOM,
     MT_KEY_SACRIFICE_ROOM,
-    MT_KEY_SUMMONING_CIRCLE_ROOM,
     MT_KEY_BECKONING_OBSTACLE_ROOM,
     MT_KEY_WORM_TRAP_AREA,
     MT_KEY_MUD_TRAP_ROOM,
@@ -2976,12 +2977,12 @@ extern "C" {
     void displayGrid(short **map);
     void printSeed(void);
     void printProgressBar(short x, short y, const char barLabel[COLS], long amtFilled, long amtMax, const color *fillColor, boolean dim);
-    short printMonsterInfo(creature *monst, short y, boolean dim, boolean highlight);
+    short printMonsterInfo(const creature *monst, short y, boolean dim, boolean highlight);
     enum displayGlyph getItemCategoryGlyph(const enum itemCategory theCategory);
     enum itemCategory getHallucinatedItemCategory(void);
     void describedItemName(const item *theItem, char *description, int maxLength);
     void describeHallucinatedItem(char *buf);
-    short printItemInfo(item *theItem, short y, boolean dim, boolean highlight);
+    short printItemInfo(const item *theItem, short y, boolean dim, boolean highlight);
     short printTerrainInfo(short x, short y, short py, const char *description, boolean dim, boolean highlight);
     void rectangularShading(short x, short y, short width, short height,
                             const color *backColor, short opacity, screenDisplayBuffer *dbuf);
@@ -2989,8 +2990,8 @@ extern "C" {
                        const color *foreColor, const color *backColor,
                        brogueButton *buttons, short buttonCount);
     void setButtonText(brogueButton *button, const char *textWithHotkey, const char *textWithoutHotkey);
-    void printMonsterDetails(creature *monst);
-    void printFloorItemDetails(item *theItem);
+    void printMonsterDetails(const creature *monst);
+    void printFloorItemDetails(const item *theItem);
     unsigned long printCarriedItemDetails(item *theItem,
                                           short x, short y, short width,
                                           boolean includeButtons);
@@ -3081,9 +3082,9 @@ extern "C" {
     void exposeCreatureToFire(creature *monst);
     void updateFlavorText(void);
     void updatePlayerUnderwaterness(void);
-    boolean monsterShouldFall(creature *monst);
+    boolean monsterShouldFall(const creature *monst);
     void applyInstantTileEffectsToCreature(creature *monst);
-    void vomit(creature *monst);
+    void vomit(const creature *monst);
     void becomeAllyWith(creature *monst);
     void freeCaptive(creature *monst);
     boolean freeCaptivesEmbeddedAt(short x, short y);
@@ -3094,18 +3095,18 @@ extern "C" {
     void calculateDistances(short **distanceMap,
                             short destinationX, short destinationY,
                             unsigned long blockingTerrainFlags,
-                            creature *traveler,
+                            const creature *traveler,
                             boolean canUseSecretDoors,
                             boolean eightWays);
     short pathingDistance(short x1, short y1, short x2, short y2, unsigned long blockingTerrainFlags);
-    short nextStep(short **distanceMap, pos target, creature *monst, boolean reverseDirections);
+    short nextStep(short **distanceMap, pos target, const creature *monst, boolean reverseDirections);
     void travelRoute(pos path[1000], short steps);
     void travel(pos target, boolean autoConfirm);
     void populateGenericCostMap(short **costMap);
     void getLocationFlags(const short x, const short y,
                           unsigned long *tFlags, unsigned long *TMFlags, unsigned long *cellFlags,
                           const boolean limitToPlayerKnowledge);
-    void populateCreatureCostMap(short **costMap, creature *monst);
+    void populateCreatureCostMap(short **costMap, const creature *monst);
     enum directions adjacentFightingDir(void);
     void getExploreMap(short **map, boolean headingToStairs);
     boolean explore(short frameDelay);
@@ -3173,6 +3174,7 @@ extern "C" {
     creature *generateMonster(short monsterID, boolean itemPossible, boolean mutationPossible);
     void initializeMonster(creature *monst, boolean itemPossible);
     void mutateMonster(creature *monst, short mutationIndex);
+    boolean mutationAllowedForMonster(const creatureType *monsterType, short mutationIndex);
     short chooseMonster(short forLevel);
     creature *spawnHorde(short hordeID, pos loc, unsigned long forbiddenFlags, unsigned long requiredFlags);
     void fadeInMonster(creature *monst);
@@ -3185,81 +3187,81 @@ extern "C" {
     boolean removeCreature(creatureList *list, creature *remove);
     creature *firstCreature(creatureList *list);
 
-    boolean canNegateCreatureStatusEffects(creature *monst);
+    boolean canNegateCreatureStatusEffects(const creature *monst);
     void negateCreatureStatusEffects(creature *monst);
-    boolean monsterIsNegatable(creature *monst);
+    boolean monsterIsNegatable(const creature *monst);
 
     boolean monsterWillAttackTarget(const creature *attacker, const creature *defender);
     boolean monstersAreTeammates(const creature *monst1, const creature *monst2);
     boolean monstersAreEnemies(const creature *monst1, const creature *monst2);
     void initializeGender(creature *monst);
     boolean stringsMatch(const char *str1, const char *str2);
-    void resolvePronounEscapes(char *text, creature *monst);
+    void resolvePronounEscapes(char *text, const creature *monst);
     short pickHordeType(short depth, enum monsterTypes summonerType, unsigned long forbiddenFlags, unsigned long requiredFlags);
     creature *cloneMonster(creature *monst, boolean announce, boolean placeClone);
     void empowerMonster(creature *monst);
-    unsigned long forbiddenFlagsForMonster(creatureType *monsterType);
-    unsigned long avoidedFlagsForMonster(creatureType *monsterType);
-    boolean monsterCanSubmergeNow(creature *monst);
+    unsigned long forbiddenFlagsForMonster(const creatureType *monsterType);
+    unsigned long avoidedFlagsForMonster(const creatureType *monsterType);
+    boolean monsterCanSubmergeNow(const creature *monst);
     void populateMonsters(void);
     void updateMonsterState(creature *monst);
     void decrementMonsterStatus(creature *monst);
     boolean specifiedPathBetween(short x1, short y1, short x2, short y2,
                                  unsigned long blockingTerrain, unsigned long blockingFlags);
-    boolean traversiblePathBetween(creature *monst, short x2, short y2);
+    boolean traversiblePathBetween(const creature *monst, short x2, short y2);
     boolean openPathBetween(const pos startLoc, const pos targetLoc);
     creature *monsterAtLoc(pos p);
     creature *dormantMonsterAtLoc(pos p);
     pos perimeterCoords(short n);
     boolean monsterBlinkToPreferenceMap(creature *monst, short **preferenceMap, boolean blinkUphill);
-    boolean monsterSummons(creature *monst, boolean alwaysUse);
+    boolean monsterSummons(creature *monst);
     boolean resurrectAlly(const pos loc);
     void unAlly(creature *monst);
-    boolean monsterFleesFrom(creature *monst, creature *defender);
+    boolean monsterFleesFrom(const creature *monst, const creature *defender);
     void monstersTurn(creature *monst);
     boolean getRandomMonsterSpawnLocation(short *x, short *y);
     void spawnPeriodicHorde(void);
     void initializeStatus(creature *monst);
-    void handlePaladinFeat(creature *defender);
-    void moralAttack(creature *attacker, creature *defender);
-    void splitMonster(creature *monst, creature *attacker);
-    short runicWeaponChance(item *theItem, boolean customEnchantLevel, fixpt enchantLevel);
+    void handlePaladinFeat(const creature *defender);
+    void moralAttack(const creature *attacker, creature *defender);
+    void splitMonster(creature *monst, const creature *attacker);
+    short runicWeaponChance(const item *theItem, boolean customEnchantLevel, fixpt enchantLevel);
     void magicWeaponHit(creature *defender, item *theItem, boolean backstabbed);
     void disentangle(creature *monst);
     void teleport(creature *monst, pos destination, boolean respectTerrainAvoidancePreferences);
     void chooseNewWanderDestination(creature *monst);
-    boolean canPass(creature *mover, creature *blocker);
+    boolean canPass(const creature *mover, const creature *blocker);
     boolean isPassableOrSecretDoor(pos loc);
     boolean knownToPlayerAsPassableOrSecretDoor(pos loc);
     void setMonsterLocation(creature *monst, pos newLoc);
     boolean moveMonster(creature *monst, short dx, short dy);
     unsigned long burnedTerrainFlagsAtLoc(pos loc);
     unsigned long discoveredTerrainFlagsAtLoc(pos loc);
-    boolean monsterAvoids(creature *monst, pos p);
+    boolean monsterAvoids(const creature *monst, pos p);
     short distanceBetween(pos loc1, pos loc2);
     void alertMonster(creature *monst);
     void wakeUp(creature *monst);
-    boolean monsterRevealed(creature *monst);
+    boolean monsterRevealed(const creature *monst);
     boolean monsterHiddenBySubmersion(const creature *monst, const creature *observer);
     boolean monsterIsHidden(const creature *monst, const creature *observer);
-    boolean canSeeMonster(creature *monst);
-    boolean canDirectlySeeMonster(creature *monst);
-    void monsterName(char *buf, creature *monst, boolean includeArticle);
+    boolean canSeeMonster(const creature *monst);
+    boolean canDirectlySeeMonster(const creature *monst);
+    void monsterName(char *buf, const creature *monst, boolean includeArticle);
     boolean monsterIsInClass(const creature *monst, const short monsterClass);
     boolean chooseTarget(pos *returnLoc, short maxDistance, enum autoTargetMode targetingMode, const item *theItem);
-    fixpt strengthModifier(item *theItem);
-    fixpt netEnchant(item *theItem);
-    short hitProbability(creature *attacker, creature *defender);
-    boolean attackHit(creature *attacker, creature *defender);
+    fixpt strengthModifier(const item *theItem);
+    fixpt netEnchant(const item *theItem);
+    short hitProbability(const creature *attacker, const creature *defender);
+    boolean attackHit(const creature *attacker, const creature *defender);
     void applyArmorRunicEffect(char returnString[DCOLS], creature *attacker, short *damage, boolean melee);
-    void processStaggerHit(creature *attacker, creature *defender);
+    void processStaggerHit(const creature *attacker, creature *defender);
     boolean attack(creature *attacker, creature *defender, boolean lungeAttack);
     void inflictLethalDamage(creature *attacker, creature *defender);
     boolean inflictDamage(creature *attacker, creature *defender,
                           short damage, const color *flashColor, boolean ignoresProtectionShield);
     void addPoison(creature *monst, short totalDamage, short concentrationIncrement);
     void killCreature(creature *decedent, boolean administrativeDeath);
-    void buildHitList(const creature **hitList, const creature *attacker, creature *defender, const boolean sweep);
+    void buildHitList(creature **hitList, const creature *attacker, creature *defender, const boolean sweep);
     void addScentToCell(short x, short y, short distance);
     void populateItems(pos upstairs);
     item *placeItemAt(item *theItem, pos dest);
@@ -3278,12 +3280,13 @@ extern "C" {
     void slow(creature *monst, short turns);
     void haste(creature *monst, short turns);
     void heal(creature *monst, short percent, boolean panacea);
-    boolean projectileReflects(creature *attacker, creature *defender);
+    boolean projectileReflects(const creature *attacker, const creature *defender);
     short reflectBolt(short targetX, short targetY, pos listOfCoordinates[], short kinkCell, boolean retracePath);
     void checkForMissingKeys(short x, short y);
-    enum boltEffects boltEffectForItem(item *theItem);
-    enum boltType boltForItem(item *theItem);
-    boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, boolean reverseBoltDir);
+    enum boltEffects boltEffectForItem(const item *theItem);
+    enum boltType boltForItem(const item *theItem);
+    boolean zap(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails);
+    boolean zapBeckoning(pos originLoc, pos targetLoc, bolt *theBolt, boolean hideDetails, short numCoordinates, pos coordinates[]);
     boolean nextTargetAfter(const item *theItem,
                             pos *returnLoc,
                             pos targetLoc,
@@ -3304,9 +3307,10 @@ extern "C" {
     char nextAvailableInventoryCharacter(void);
     void checkForDisenchantment(item *theItem);
     void updateFloorItems(void);
-    void itemKindName(item *theItem, char *kindName);
-    void itemRunicName(item *theItem, char *runicName);
-    void itemName(item *theItem, char *root, boolean includeDetails, boolean includeArticle, const color *baseColor);
+    void teleportFloorItem(item *theItem);
+    void itemKindName(const item *theItem, char *kindName);
+    void itemRunicName(const item *theItem, char *runicName);
+    void itemName(const item *theItem, char *root, boolean includeDetails, boolean includeArticle, const color *baseColor);
     int itemKindCount(enum itemCategory category, int magicPolarity);
     char displayInventory(unsigned short categoryMask,
                           unsigned long requiredFlags,
@@ -3324,9 +3328,9 @@ extern "C" {
     boolean itemIsHeavyWeapon(const item *theItem);
     boolean itemIsPositivelyEnchanted(const item *theItem);
     void updateEncumbrance(void);
-    short displayedArmorValue(void);
-    short armorValueIfUnenchanted(item *theItem);
-    void strengthCheck(item *theItem, boolean noisy);
+    float displayedArmorValue(void);
+    float armorValueIfUnenchanted(const item *theItem);
+    void strengthCheck(const item *theItem, boolean noisy);
     void recalculateEquipmentBonuses(void);
     boolean equipItem(item *theItem, boolean force, item *unequipHint);
     void equip(item *theItem);
@@ -3358,6 +3362,7 @@ extern "C" {
     short floodFillGrid(short **grid, short x, short y, short eligibleValueMin, short eligibleValueMax, short fillValue);
     void drawRectangleOnGrid(short **grid, short x, short y, short width, short height, short value);
     void drawCircleOnGrid(short **grid, short x, short y, short radius, short value);
+    boolean withinBlastRadius(pos center, pos loc, short radius);
     void getTerrainGrid(short **grid, short value, unsigned long terrainFlags, unsigned long mapFlags);
     void getTMGrid(short **grid, short value, unsigned long TMflags);
     short validLocationCount(short **grid, short validValue);
@@ -3381,14 +3386,14 @@ extern "C" {
     void checkForContinuedLeadership(creature *monst);
     void demoteMonsterFromLeadership(creature *monst);
     void toggleMonsterDormancy(creature *monst);
-    void monsterDetails(char buf[], creature *monst);
+    void monsterDetails(char buf[], const creature *monst);
     void makeMonsterDropItem(creature *monst);
     void throwCommand(item *theItem, boolean autoThrow);
     void relabel(item *theItem);
     void swapLastEquipment(void);
     void apply(item *theItem);
     boolean eat(item *theItem, boolean recordCommands);
-    boolean itemCanBeCalled(item *theItem);
+    boolean itemCanBeCalled(const item *theItem);
     void call(item *theItem);
     short chooseVorpalEnemy(void);
     void describeMonsterClass(char *buf, const short classID, boolean conjunctionAnd);
@@ -3409,18 +3414,19 @@ extern "C" {
     item *itemOfPackLetter(char letter);
     boolean unequipItem(item *theItem, boolean force);
     short magicCharDiscoverySuffix(short category, short kind);
-    int itemMagicPolarity(item *theItem);
+    int itemMagicPolarity(const item *theItem);
     item *itemAtLoc(pos loc);
     item *dropItem(item *theItem);
     itemTable *tableForItemCategory(enum itemCategory theCat);
     boolean isVowelish(char *theChar);
     short charmEffectDuration(short charmKind, short enchant);
     short charmRechargeDelay(short charmKind, short enchant);
-    boolean itemIsCarried(item *theItem);
-    void itemDetails(char *buf, item *theItem);
+    boolean itemIsCarried(const item *theItem);
+    void itemDetails(char *buf, const item *theItem);
     void deleteItem(item *theItem);
+    void deleteItemList(item *theItem);
     void shuffleFlavors(void);
-    unsigned long itemValue(item *theItem);
+    unsigned long itemValue(const item *theItem);
     short strLenWithoutEscapes(const char *str);
     void combatMessage(char *theMsg, const color *theColor);
     void displayCombatText(void);
@@ -3446,9 +3452,10 @@ extern "C" {
     void autoPlayLevel(boolean fastForward);
     void updateClairvoyance(void);
     short scentDistance(short x1, short y1, short x2, short y2);
-    short armorStealthAdjustment(item *theArmor);
+    short armorStealthAdjustment(const item *theArmor);
     short currentStealthRange(void);
 
+    void considerFlushingBufferToFile(void);
     void initRecording(void);
     void flushBufferToFile(void);
     void fillBufferFromFile(void);
@@ -3483,7 +3490,7 @@ extern "C" {
     void parseFile(void);
     void RNGLog(char *message);
 
-    short wandDominate(creature *monst);
+    short wandDominate(const creature *monst);
     short staffDamageLow(fixpt enchant);
     short staffDamageHigh(fixpt enchant);
     short staffDamage(fixpt enchant);
@@ -3546,6 +3553,9 @@ extern "C" {
 
     void dijkstraScan(short **distanceMap, short **costMap, boolean useDiagonals);
 
+    void loadSettingsFromConfig(void);
+    void writeSettingsToConfig(void);
+    
 #if defined __cplusplus
 }
 #endif

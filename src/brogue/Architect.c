@@ -1225,6 +1225,10 @@ boolean buildAMachine(enum machineTypes bp,
     prepareInteriorWithMachineFlags(p->interior, originX, originY, blueprintCatalog[bp].flags, blueprintCatalog[bp].dungeonProfileType);
 
     // If necessary, label the interior as IS_IN_AREA_MACHINE or IS_IN_ROOM_MACHINE and mark down the number.
+    // Record the counter, so that if this machine (and any submachines) is rolled back, the number can be released
+    // This keeps the machine numbers compact and supports the seed catalog assumption that vestibules are numbered
+    // exactly one above the corresponding vault
+    const short machineNumberBeforeReserving = rogue.machineNumber;
     machineNumber = ++rogue.machineNumber; // Reserve this machine number, starting with 1.
     for(int i=0; i<DCOLS; i++) {
         for(int j=0; j<DROWS; j++) {
@@ -1540,15 +1544,22 @@ boolean buildAMachine(enum machineTypes bp,
                         // we pass the monsters and items that it spawned back to the parent,
                         // so that if the parent fails, they can all be freed.
                         int i;
+                        // Remember the item's key locations before any adoption attempt, so that a failed
+                        // attempt can't leave it keyed to a location in a machine that no longer exists.
+                        keyLocationProfile keyLocBackup[KEY_ID_MAXIMUM];
+                        if (theItem) {
+                            memcpy(keyLocBackup, theItem->keyLoc, sizeof(keyLocBackup));
+                        }
                         for (i=10; i > 0; i--) {
                             // First make sure our adopted item, if any, is not on the floor or in the pack already.
                             // Otherwise, a previous attempt to place it may have put it on the floor in a different
                             // machine, only to have that machine fail and be deleted, leaving the item remaining on
-                            // the floor where placed.
+                            // the floor where placed. For the same reason, restore its key locations.
                             if ((feature->flags & MF_OUTSOURCE_ITEM_TO_MACHINE) && theItem) {
                                 removeItemFromChain(theItem, floorItems);
                                 removeItemFromChain(theItem, packItems);
                                 theItem->nextItem = NULL;
+                                memcpy(theItem->keyLoc, keyLocBackup, sizeof(keyLocBackup));
                                 success = buildAMachine(-1, -1, -1, BP_ADOPT_ITEM, theItem, p->spawnedItemsSub, p->spawnedMonstersSub);
                             } else if (feature->flags & MF_BUILD_VESTIBULE) {
                                 success = buildAMachine(-1, featX, featY, BP_VESTIBULE, NULL, p->spawnedItemsSub, p->spawnedMonstersSub);
@@ -1576,6 +1587,7 @@ boolean buildAMachine(enum machineTypes bp,
                             if (D_MESSAGE_MACHINE_GENERATION) printf("\nDepth %i: Failed to place blueprint %i:%s because it requires an adoptive machine and we couldn't place one.", rogue.depthLevel, bp, blueprintCatalog[bp].name);
                             // failure! abort!
                             copyMap(p->levelBackup, pmap);
+                            rogue.machineNumber = machineNumberBeforeReserving; // release this machine's number (and its submachines)
                             abortItemsAndMonsters(p->spawnedItems, p->spawnedMonsters);
                             freeGrid(distanceMap);
                             free(p);
@@ -1680,6 +1692,7 @@ boolean buildAMachine(enum machineTypes bp,
 
             // Restore the map to how it was before we touched it.
             copyMap(p->levelBackup, pmap);
+            rogue.machineNumber = machineNumberBeforeReserving; // release this machine's number (and its submachines)
             abortItemsAndMonsters(p->spawnedItems, p->spawnedMonsters);
             freeGrid(distanceMap);
             free(p);
@@ -1729,7 +1742,7 @@ boolean buildAMachine(enum machineTypes bp,
 }
 
 // add machines to the dungeon.
-static void addMachines() {
+static void addMachines(void) {
     short machineCount, failsafe;
     short randomMachineFactor;
 
@@ -1853,7 +1866,7 @@ static void runAutogenerators(boolean buildAreaMachines) {
 }
 
 // Knock down the boundaries between similar lakes where possible.
-static void cleanUpLakeBoundaries() {
+static void cleanUpLakeBoundaries(void) {
     short i, j, x, y, failsafe, layer;
     boolean reverse, madeChange;
     unsigned long subjectFlags;
@@ -1897,7 +1910,7 @@ static void cleanUpLakeBoundaries() {
                         x = i;
                         y = j + 1;
                     }
-                    if (x) {
+                    if (x && !(pmap[i][j].flags & HAS_MONSTER)) {
                         madeChange = true;
                         for (layer = 0; layer < NUMBER_TERRAIN_LAYERS; layer++) {
                             pmap[i][j].layers[layer] = pmap[x][y].layers[layer];
@@ -1910,7 +1923,7 @@ static void cleanUpLakeBoundaries() {
     } while (madeChange && failsafe > 0);
 }
 
-static void removeDiagonalOpenings() {
+static void removeDiagonalOpenings(void) {
     short i, j, k, x1, y1, x2, layer;
     boolean diagonalCornerRemoved;
 
@@ -2730,7 +2743,7 @@ static void fillLakes(short **lakeMap) {
     }
 }
 
-static void finishDoors() {
+static void finishDoors(void) {
     short i, j;
     const short secretDoorChance = clamp((rogue.depthLevel - 1) * 67 / (gameConst->amuletLevel - 1), 0, 67);
     for (i=1; i<DCOLS-1; i++) {
@@ -2757,7 +2770,7 @@ static void finishDoors() {
     }
 }
 
-static void clearLevel() {
+static void clearLevel(void) {
     short i, j;
 
     for( i=0; i<DCOLS; i++ ) {
@@ -2783,7 +2796,7 @@ static void clearLevel() {
 
 // Scans the map in random order looking for a good place to build a bridge.
 // If it finds one, it builds a bridge there, halts and returns true.
-static boolean buildABridge() {
+static boolean buildABridge(void) {
     short i, j, k, l, i2, j2, nCols[DCOLS], nRows[DROWS];
     short bridgeRatioX, bridgeRatioY;
     boolean foundExposure;
@@ -2874,7 +2887,7 @@ static boolean buildABridge() {
 
 // This is the master function for digging out a dungeon level.
 // Finishing touches -- items, monsters, staircases, etc. -- are handled elsewhere.
-void digDungeon() {
+void digDungeon(void) {
     short i, j;
 
     short **grid;
@@ -2979,7 +2992,7 @@ void digDungeon() {
     }
 }
 
-void updateMapToShore() {
+void updateMapToShore(void) {
     short i, j;
     short **costMap;
 
@@ -3030,7 +3043,7 @@ void refreshWaypoint(short wpIndex) {
     freeGrid(costMap);
 }
 
-void setUpWaypoints() {
+void setUpWaypoints(void) {
     short i, j, sCoord[DCOLS * DROWS], x, y;
     char grid[DCOLS][DROWS];
 
@@ -3197,7 +3210,7 @@ short levelIsDisconnectedWithBlockingMap(char blockingMap[DCOLS][DROWS], boolean
     return (smallestQualifyingZoneSize < 10000 ? smallestQualifyingZoneSize : 0);
 }
 
-void resetDFMessageEligibility() {
+void resetDFMessageEligibility(void) {
     short i;
 
     for (i=0; i<NUMBER_DUNGEON_FEATURES; i++) {
@@ -3228,6 +3241,11 @@ boolean fillSpawnMap(enum dungeonLayers layer,
                 && (superpriority || tileCatalog[pmap[i][j].layers[layer]].drawPriority >= tileCatalog[surfaceTileType].drawPriority)
                     // and we won't be painting into the surface layer when that cell forbids it,
                 && !(layer == SURFACE && cellHasTerrainFlag((pos){ i, j }, T_OBSTRUCTS_SURFACE_EFFECTS))
+                    // #832: and we won't bury a trap under vision-blocking terrain -- foliage on a trap
+                    // hides it from view and stops thrown items from settling on the trigger. Applies to
+                    // every foliage source (autogenerators, the jackal den, regrowth).
+                && !((tileCatalog[surfaceTileType].flags & T_OBSTRUCTS_VISION)
+                     && cellHasTerrainFlag((pos){ i, j }, T_IS_DF_TRAP))
                     // and, if requested, the fill won't violate the priority of the most important terrain in this cell:
                 && (!blockedByOtherLayers || tileCatalog[pmap[i][j].layers[highestPriorityLayer(i, j, true)]].drawPriority >= tileCatalog[surfaceTileType].drawPriority)
                 ) {
@@ -3570,7 +3588,7 @@ void restoreMonster(creature *monst, short **mapToStairs, short **mapToPit) {
     }
 }
 
-void restoreItems() {
+void restoreItems(void) {
     item *theItem, *nextItem;
     pos loc;
     item preplaced;
@@ -3815,23 +3833,71 @@ void initializeLevel(pos upStairsLoc) {
     freeGrid(mapToPit);
 }
 
+static boolean locationEmpty(pos loc) {
+    return !(pmapAt(loc)->flags & (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS | HAS_ITEM | IS_IN_MACHINE));
+}
+
+static boolean filterTerrain(pos loc, short terrainType) {
+    // Wildcard terrainType always matches
+    if (terrainType < 0) return true;
+
+    boolean terrainMatch = cellHasTerrainType(loc, terrainType);
+
+    // How do the tiles respond to pathing?
+    boolean desiredTileAllowsPathing  = !(tileCatalog[terrainType].flags & T_PATHING_BLOCKER);
+    boolean selectedTileAllowsPathing = !cellHasTerrainFlag(loc, T_PATHING_BLOCKER);
+
+    // The desired and selected tile must match path-blocking behavior
+    boolean pathingMatch = desiredTileAllowsPathing == selectedTileAllowsPathing;
+
+    return terrainMatch && pathingMatch;
+}
+
+static boolean filterDungeon(pos loc, short dungeonType) {
+    // Wildcard dungeonType always matches
+    if (dungeonType < 0) return true;
+
+    boolean dungeonMatch = pmapAt(loc)->layers[DUNGEON] == dungeonType;
+
+    // How do the tiles respond to items?
+    boolean desiredTileAllowsItems  = !(tileCatalog[dungeonType].flags & T_OBSTRUCTS_ITEMS);
+    boolean selectedTileAllowsItems = !cellHasTerrainFlag(loc, T_OBSTRUCTS_ITEMS);
+
+    // The desired and selected tile must match item-blocking behavior
+    boolean itemMatch = desiredTileAllowsItems == selectedTileAllowsItems;
+
+    return dungeonMatch && itemMatch;
+}
+
+static boolean filterLiquid(pos loc, short liquidType) {
+    // Wildcard liquidType always matches
+    if (liquidType < 0) return true;
+
+    return pmapAt(loc)->layers[LIQUID] == liquidType;
+}
+
+static boolean filterLocation(pos loc, short dungeonType, short liquidType, short terrainType) {
+    // Specifying a terrainType overrides the dungeon/liquid match case
+    if (terrainType >= 0) {
+        return locationEmpty(loc)
+            && filterTerrain(loc, terrainType);
+    }
+
+    // Otherwise make sure both dungeon and liquid types match
+    return locationEmpty(loc)
+        && filterDungeon(loc, dungeonType)
+        && filterLiquid(loc, liquidType);
+}
+
 // fills (*x, *y) with the coordinates of a random cell with
 // no creatures, items or stairs and with either a matching liquid and dungeon type
 // or at least one layer of type terrainType.
 // A dungeon, liquid type of -1 will match anything.
 boolean randomMatchingLocation(pos* loc, short dungeonType, short liquidType, short terrainType) {
-    short failsafeCount = 0;
-    do {
-        failsafeCount++;
+    for (short failsafeCount = 0; failsafeCount < 500; failsafeCount++) {
         loc->x = rand_range(0, DCOLS - 1);
         loc->y = rand_range(0, DROWS - 1);
-    } while (failsafeCount < 500 && ((terrainType >= 0 && !cellHasTerrainType(*loc, terrainType))
-                                     || (((dungeonType >= 0 && pmapAt(*loc)->layers[DUNGEON] != dungeonType) || (liquidType >= 0 && pmapAt(*loc)->layers[LIQUID] != liquidType)) && terrainType < 0)
-                                     || (pmapAt(*loc)->flags & (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS | HAS_ITEM | IS_IN_MACHINE))
-                                     || (terrainType < 0 && !(tileCatalog[dungeonType].flags & T_OBSTRUCTS_ITEMS)
-                                         && cellHasTerrainFlag(*loc, T_OBSTRUCTS_ITEMS))));
-    if (failsafeCount >= 500) {
-        return false;
+        if (filterLocation(*loc, dungeonType, liquidType, terrainType)) return true;
     }
-    return true;
+    return false;
 }

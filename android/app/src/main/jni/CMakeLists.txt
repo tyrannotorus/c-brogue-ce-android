@@ -45,6 +45,10 @@ set(PLATFORM_SOURCES
     ${BROGUE_ROOT}/src/platform/tiles.c
 )
 
+set(EXTERNAL_SOURCES
+    ${BROGUE_ROOT}/external/cJSON/cJSON.c
+)
+
 # ---- Android touch layer (the only new code) ----
 
 set(ANDROID_SOURCES
@@ -59,6 +63,7 @@ add_library(brogue SHARED
     ${BROGUE_SOURCES}
     ${VARIANT_SOURCES}
     ${PLATFORM_SOURCES}
+    ${EXTERNAL_SOURCES}
     ${ANDROID_SOURCES}
 )
 

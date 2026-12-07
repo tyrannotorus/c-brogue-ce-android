@@ -234,7 +234,7 @@ void deathFlameLoop(volatile boolean *dismissed) {
     }
 }
 
-static void titleMenu() {
+static void titleMenu(void) {
     rogueEvent theEvent;
 
     androidSetOverlayVisible(false);
@@ -311,7 +311,7 @@ static void titleMenu() {
 }
 
 // Closes Brogue without any further prompts, animations, or user interaction.
-int quitImmediately() {
+int quitImmediately(void) {
     // If we are recording a game, save it.
     if (rogue.recording) {
         flushBufferToFile();
@@ -781,7 +781,7 @@ static void viewGameStats(void) {
 // accompanying path, and it's a command that should take a path, then pop up a dialog to have
 // the player specify a path. If there is no command (i.e. if rogue.nextGame contains NG_NOTHING),
 // then we'll display the title screen so the player can choose.
-void mainBrogueJunction() {
+void mainBrogueJunction(void) {
     rogueEvent theEvent;
     char path[BROGUE_FILENAME_MAX], buf[100], seedDefault[100];
     short i, j, k;
@@ -936,13 +936,11 @@ void mainBrogueJunction() {
                             rogue.playbackPaused = false;
                             pausePlayback();
                         }
-#ifdef ENABLE_PLAYBACK_SWITCH
-                        // We are coming from the end of a recording the user has taken over.
-                        // No more event checks, that has already been handled
+                        // Once a recording ends, we need to stop handling events.
                         if (rogue.gameHasEnded) {
                             break;
                         }
-#endif
+
                         rogue.RNG = RNG_COSMETIC; // dancing terrain colors can't influence recordings
                         rogue.playbackBetweenTurns = true;
                         nextBrogueEvent(&theEvent, false, true, false);

@@ -50,13 +50,17 @@ of what the dungeon gives you. You will make sacrifices, narrow escapes,
 and maybe even some friends along the way -- but will you be one of the
 lucky few to return alive?
 
-- [Downloads][releases]
-- [Wiki](https://brogue.fandom.com/wiki/Brogue_Wiki)
+- [Downloads](https://github.com/BrogueCE/BrogueCE/releases)
+- [Wiki](https://brogue.wiki)
 - [Forum (Reddit)](https://www.reddit.com/r/brogueforum/)
 - [Roguelikes Discord](https://discord.gg/9pmFGKx) (we have a #brogue channel)
 - IRC: [##brogue on Libera Chat](https://kiwiirc.com/nextclient/irc.libera.chat/##brogue)
 - [Original website](https://sites.google.com/site/broguegame/)
+
+Ports to other platforms:
 - [Android port](https://github.com/bilgincoskun/brogue-android-port/releases)
+- [iPad : iBrogueCE] https://apps.apple.com/us/app/ibroguece/id1619142059
+- [iPad : Brogue SE] https://apps.apple.com/us/app/brogue/id613921309
 
 
 Playing
@@ -73,8 +77,13 @@ Run `brogue.exe`.
 Run the included app.
 
 As it's an unsigned program, you may have to convince macOS to let you run it.
-You can do this by right-clicking the app and choosing *Open* the first time you
-run it.
+
+For newer MacOS versions, you will need to:
+- Open the program to receive a warning dialog, click "Done"
+- Open the Settings app and find the "Privacy & Security" tab
+- Scroll to the bottom and look for "Brogue CE.app was blocked ..."
+- Click "Open Anyway"
+- When the app dialog appears again, choose "Open Anyway"
 
 ### Linux
 
@@ -94,8 +103,8 @@ place on your desktop or applications folder.
 
 Graphical tiles are included; press 'G' to toggle them.
 
-For some tips on playing the game, see the original website, linked above. Also
-check out the wiki -- although keep in mind CE may differ from it.
+For some tips on playing the game, check out brogue.wiki. It has been written
+from scratch by the community just for Brogue CE!
 
 If you downloaded the source code, you will need to build the game first. For
 instructions, see `BUILD.md`.

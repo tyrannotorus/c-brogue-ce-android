@@ -58,7 +58,7 @@
  * strength penalty/benefit) increases
  */
 
-fixpt strengthModifier(item *theItem) {
+fixpt strengthModifier(const item *theItem) {
     int difference = (rogue.strength - player.weaknessAmount) - theItem->strengthRequired;
     if (difference > 0) {
         return difference * FP_FACTOR / 4; // 0.25x
@@ -67,7 +67,7 @@ fixpt strengthModifier(item *theItem) {
     }
 }
 
-fixpt netEnchant(item *theItem) {
+fixpt netEnchant(const item *theItem) {
     fixpt retval = theItem->enchant1 * FP_FACTOR;
     if (theItem->category & (WEAPON | ARMOR)) {
         retval += strengthModifier(theItem);
@@ -103,7 +103,7 @@ short monsterAccuracyAdjusted(const creature *monst) {
 
 // does NOT account for auto-hit from sleeping or unaware defenders; does account for auto-hit from
 // stuck or captive defenders and from weapons of slaying.
-short hitProbability(creature *attacker, creature *defender) {
+short hitProbability(const creature *attacker, const creature *defender) {
     short accuracy = monsterAccuracyAdjusted(attacker);
     short defense = monsterDefenseAdjusted(defender);
     short hitProbability;
@@ -134,7 +134,7 @@ short hitProbability(creature *attacker, creature *defender) {
     return hitProbability;
 }
 
-boolean attackHit(creature *attacker, creature *defender) {
+boolean attackHit(const creature *attacker, const creature *defender) {
     // automatically hit if the monster is sleeping or captive or stuck in a web
     if (defender->status[STATUS_STUCK]
         || defender->status[STATUS_PARALYZED]
@@ -146,7 +146,7 @@ boolean attackHit(creature *attacker, creature *defender) {
     return rand_percent(hitProbability(attacker, defender));
 }
 
-static void addMonsterToContiguousMonsterGrid(short x, short y, creature *monst, char grid[DCOLS][DROWS]) {
+static void addMonsterToContiguousMonsterGrid(short x, short y, const creature *monst, char grid[DCOLS][DROWS]) {
     short newX, newY;
     enum directions dir;
     creature *tempMonst;
@@ -165,7 +165,7 @@ static void addMonsterToContiguousMonsterGrid(short x, short y, creature *monst,
     }
 }
 
-static short alliedCloneCount(creature *monst) {
+static short alliedCloneCount(const creature *monst) {
     short count = 0;
     for (creatureIterator it = iterateCreatures(monsters); hasNextCreature(it);) {
         creature *temp = nextCreature(&it);
@@ -206,7 +206,7 @@ static short alliedCloneCount(creature *monst) {
 // group of monsters that the monster would not avoid.
 // The contiguous group is supplemented with the given (x, y) coordinates, if any;
 // this is so that jellies et al. can spawn behind the player in a hallway.
-void splitMonster(creature *monst, creature *attacker) {
+void splitMonster(creature *monst, const creature *attacker) {
     char buf[DCOLS * 3];
     char monstName[DCOLS];
     char monsterGrid[DCOLS][DROWS], eligibleGrid[DCOLS][DROWS];
@@ -314,7 +314,7 @@ void splitMonster(creature *monst, creature *attacker) {
 
 // This function is called whenever one creature acts aggressively against another in a way that directly causes damage.
 // This can be things like melee attacks, fire/lightning attacks or throwing a weapon.
-void moralAttack(creature *attacker, creature *defender) {
+void moralAttack(const creature *attacker, creature *defender) {
 
     if (defender->currentHP > 0
         && !(defender->bookkeepingFlags & MB_IS_DYING)) {
@@ -323,9 +323,6 @@ void moralAttack(creature *attacker, creature *defender) {
             defender->status[STATUS_PARALYZED] = 0;
              // Paralyzed creature gets a turn to react before the attacker moves again.
             defender->ticksUntilTurn = min(attacker->attackSpeed, 100) - 1;
-        }
-        if (defender->status[STATUS_MAGICAL_FEAR]) {
-            defender->status[STATUS_MAGICAL_FEAR] = 1;
         }
         defender->status[STATUS_ENTRANCED] = 0;
 
@@ -355,11 +352,13 @@ void moralAttack(creature *attacker, creature *defender) {
 /// to deal direct damage to a non-hunting creature that they are aware of and the creature would be damaged by the attack.
 /// @param attacker 
 /// @param defender 
-void handlePaladinFeat(creature *defender) {
+void handlePaladinFeat(const creature *defender) {
     if (rogue.featRecord[FEAT_PALADIN]
         && defender->creatureState != MONSTER_TRACKING_SCENT
         && (player.status[STATUS_TELEPATHIC] || canSeeMonster(defender))
-        && !(defender->info.flags & (MONST_INANIMATE | MONST_TURRET | MONST_IMMOBILE | MONST_INVULNERABLE))
+        && !(defender->info.flags & (
+            MONST_INANIMATE | MONST_IMMOBILE | MONST_INVULNERABLE
+            | MONST_ATTACKABLE_THRU_WALLS | MONST_WILL_NOT_USE_STAIRS))
         && !(player.bookkeepingFlags & MB_SEIZED)
         && defender != &player
         ) {
@@ -367,7 +366,7 @@ void handlePaladinFeat(creature *defender) {
     }
 }
 
-static boolean playerImmuneToMonster(creature *monst) {
+static boolean playerImmuneToMonster(const creature *monst) {
     if (monst != &player
         && rogue.armor
         && (rogue.armor->flags & ITEM_RUNIC)
@@ -418,12 +417,6 @@ static void specialHit(creature *attacker, creature *defender, short damage) {
             player.status[STATUS_HALLUCINATING] += gameConst->onHitHallucinateDuration;
             player.maxStatus[STATUS_HALLUCINATING] = max(player.maxStatus[STATUS_HALLUCINATING], player.status[STATUS_HALLUCINATING]);
         }
-        if (attacker->info.abilityFlags & MA_HIT_BURN
-             && !defender->status[STATUS_IMMUNE_TO_FIRE]) {
-
-            exposeCreatureToFire(defender);
-        }
-
         if (attacker->info.abilityFlags & MA_HIT_STEAL_FLEE
             && !(attacker->carriedItem)
             && (packItems->nextItem)
@@ -479,6 +472,9 @@ static void specialHit(creature *attacker, creature *defender, short damage) {
             }
         }
     }
+    if (attacker->info.abilityFlags & MA_HIT_BURN) {
+        exposeCreatureToFire(defender);
+    }
     if ((attacker->info.abilityFlags & MA_POISONS)
         && damage > 0
         && !(defender->info.flags & (MONST_INANIMATE | MONST_INVULNERABLE))) {
@@ -496,7 +492,7 @@ static void specialHit(creature *attacker, creature *defender, short damage) {
     }
 }
 
-static boolean forceWeaponHit(creature *defender, item *theItem) {
+static boolean forceWeaponHit(creature *defender, const item *theItem) {
     short forceDamage;
     char buf[DCOLS*3], buf2[COLS], monstName[DCOLS];
     creature *otherMonster = NULL;
@@ -520,7 +516,7 @@ static boolean forceWeaponHit(creature *defender, item *theItem) {
     }
     theBolt = boltCatalog[BOLT_BLINKING];
     theBolt.magnitude = max(1, netEnchant(theItem) / FP_FACTOR);
-    zap(oldLoc, newLoc, &theBolt, false, false);
+    zap(oldLoc, newLoc, &theBolt, false);
     if (!(defender->bookkeepingFlags & MB_IS_DYING)
         && distanceBetween(oldLoc, defender->loc) > 0
         && distanceBetween(oldLoc, defender->loc) < weaponForceDistance(netEnchant(theItem))) {
@@ -771,6 +767,7 @@ void magicWeaponHit(creature *defender, item *theItem, boolean backstabbed) {
             case W_PLENTY:
                 newMonst = cloneMonster(defender, true, true);
                 if (newMonst) {
+                    unAlly(newMonst); // Cloned allies shall always be hostile, no army generation allowed here
                     flashMonster(newMonst, effectColors[enchantType], 100);
                     if (canSeeMonster(newMonst)) {
                         autoID = true;
@@ -786,7 +783,7 @@ void magicWeaponHit(creature *defender, item *theItem, boolean backstabbed) {
     }
 }
 
-static void attackVerb(char returnString[DCOLS], creature *attacker, short hitPercentile) {
+static void attackVerb(char returnString[DCOLS], const creature *attacker, short hitPercentile) {
     short verbCount, increment;
 
     if (attacker != &player && (player.status[STATUS_HALLUCINATING] || !canSeeMonster(attacker))) {
@@ -917,6 +914,9 @@ void applyArmorRunicEffect(char returnString[DCOLS], creature *attacker, short *
             }
             break;
         case A_ABSORPTION:
+            if (*damage <= 0) {
+                break;
+            }
             *damage -= rand_range(1, armorAbsorptionMax(enchant));
             if (*damage <= 0) {
                 *damage = 0;
@@ -981,7 +981,7 @@ void applyArmorRunicEffect(char returnString[DCOLS], creature *attacker, short *
     }
 }
 
-static void decrementWeaponAutoIDTimer() {
+static void decrementWeaponAutoIDTimer(void) {
     char buf[COLS*3], buf2[COLS*3];
 
     if (rogue.weapon
@@ -997,7 +997,7 @@ static void decrementWeaponAutoIDTimer() {
     }
 }
 
-void processStaggerHit(creature *attacker, creature *defender) {
+void processStaggerHit(const creature *attacker, creature *defender) {
     if ((defender->info.flags & (MONST_INVULNERABLE | MONST_IMMOBILE | MONST_INANIMATE))
         || (defender->bookkeepingFlags & MB_CAPTIVE)
         || cellHasTerrainFlag(defender->loc, T_OBSTRUCTS_PASSABILITY)) {
@@ -1051,9 +1051,6 @@ boolean attack(creature *attacker, creature *defender, boolean lungeAttack) {
     }
 
     defender->status[STATUS_ENTRANCED] = 0;
-    if (defender->status[STATUS_MAGICAL_FEAR]) {
-        defender->status[STATUS_MAGICAL_FEAR] = 1;
-    }
 
     if (attacker != &player && defender == &player && attacker->creatureState == MONSTER_WANDERING) {
         attacker->creatureState = MONSTER_TRACKING_SCENT;
@@ -1325,7 +1322,7 @@ void combatMessage(char *theMsg, const color *theColor) {
 // they may be joined together by semi-colons.  Notice that combat messages may
 // be flushed by a number of different callers.  One is message() itself
 // creating a recursion, which this function is responsible for terminating.
-void displayCombatText() {
+void displayCombatText(void) {
     char buf[COLS * 2];
     char *start, *end;
 
@@ -1365,7 +1362,7 @@ void flashMonster(creature *monst, const color *theColor, short strength) {
     }
 }
 
-static boolean canAbsorb(creature *ally, boolean ourBolts[], creature *prey, short **grid) {
+static boolean canAbsorb(const creature *ally, boolean ourBolts[], const creature *prey, short **grid) {
     short i;
 
     if (ally->creatureState == MONSTER_ALLY
@@ -1399,13 +1396,10 @@ static boolean canAbsorb(creature *ally, boolean ourBolts[], creature *prey, sho
     return false;
 }
 
-static boolean anyoneWantABite(creature *decedent) {
+static boolean anyoneWantABite(const creature *decedent) {
     short candidates, randIndex, i;
     short **grid;
     boolean success = false;
-    boolean *ourBolts;
-
-    ourBolts = (boolean *)calloc(gameConst->numberBoltKinds, sizeof(boolean));
 
     candidates = 0;
     if ((!(decedent->info.abilityFlags & LEARNABLE_ABILITIES)
@@ -1417,6 +1411,8 @@ static boolean anyoneWantABite(creature *decedent) {
 
         return false;
     }
+
+    boolean *ourBolts = (boolean *)calloc(gameConst->numberBoltKinds, sizeof(boolean));
 
     grid = allocGrid();
     for (creatureIterator it = iterateCreatures(monsters); hasNextCreature(it);) {
@@ -1758,7 +1754,7 @@ void killCreature(creature *decedent, boolean administrativeDeath) {
     }
 }
 
-void buildHitList(const creature **hitList, const creature *attacker, creature *defender, const boolean sweep) {
+void buildHitList(creature **hitList, const creature *attacker, creature *defender, const boolean sweep) {
     short i, x, y, newX, newY, newestX, newestY;
     enum directions dir, newDir;
 
