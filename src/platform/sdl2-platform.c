@@ -74,8 +74,9 @@ static boolean eventFromKey(rogueEvent *event, SDL_Keycode key) {
         case SDLK_HOME:
             event->param1 = CURSOR_TOGGLE_KEY;
             return true;
+        case SDLK_F2:
         case SDLK_PRINTSCREEN:
-            event->param1 = PRINTSCREEN_KEY;
+            event->param1 = SCREENSHOT_KEY;
             return true;
     }
 
@@ -279,11 +280,15 @@ static boolean pollBrogueEvent(rogueEvent *returnEvent, boolean textInput) {
 }
 
 
-static void _gameLoop() {
+static void _gameLoop(void) {
     char *path = SDL_GetPrefPath("Brogue", "Brogue CE");
     if (!path || chdir(path) != 0) {
         fprintf(stderr, "Failed to find or change to the save directory\n");
         exit(EXIT_STATUS_FAILURE_PLATFORM_ERROR);
+    } else {
+        // Load settings from the new directory
+        loadSettingsFromConfig();
+        setGraphicsMode(graphicsMode);
     }
     fprintf(stderr, "Save path: %s\n", path);
     androidExtractAssets(path);
@@ -394,6 +399,7 @@ int fontIndex(enum displayGlyph glyph) {
     // These are the only non-ASCII glyphs which always come from the font sheet
     if (glyph == G_UP_ARROW) return 0x90;
     if (glyph == G_DOWN_ARROW) return 0x91;
+    if (glyph == G_LEFT_TRIANGLE) return 0x8e;
 
     if (glyph < 128) {
         // ASCII characters map directly
@@ -460,7 +466,7 @@ static void _remap(const char *from, const char *to) {
 /*
  * Take screenshot in current working directory (ScreenshotN.png)
  */
-static boolean _takeScreenshot() {
+static boolean _takeScreenshot(void) {
     SDL_Surface *screenshot = captureScreen();
     if (!screenshot) return false;
 

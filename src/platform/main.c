@@ -16,7 +16,7 @@ boolean hasGraphics = false;
 enum graphicsModes graphicsMode = TEXT_GRAPHICS;
 boolean isCsvFormat = false;
 
-static void printCommandlineHelp() {
+static void printCommandlineHelp(void) {
     printf("%s",
     "--help         -h          print this help message and exit \n"
     "--version      -V          print the version and exit\n"
@@ -107,8 +107,13 @@ int main(int argc, char *argv[])
     rogue.displayStealthRangeMode = false;
     rogue.trueColorMode = false;
 
-    enum graphicsModes initialGraphics = TEXT_GRAPHICS;
-
+    loadSettingsFromConfig();
+#ifndef BROGUE_ANDROID
+    // Android persists settings via Java prefs and has no mode picker to undo a saved easy mode.
+    atexit(writeSettingsToConfig);
+#endif
+    enum graphicsModes initialGraphics = graphicsMode;
+    
     int i;
     for (i = 1; i < argc; i++) {
         if (strcmp(argv[i], "--scores") == 0) {

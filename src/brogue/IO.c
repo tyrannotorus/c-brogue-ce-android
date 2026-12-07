@@ -44,7 +44,7 @@ short getPlayerPathOnMap(pos path[1000], short **map, pos origin) {
         }
         at = posNeighborInDirection(at, dir);
         path[steps] = at;
-        brogueAssert(coordinatesAreInMap(x, y));
+        brogueAssert(coordinatesAreInMap(at.x, at.y));
     }
     return steps;
 }
@@ -74,7 +74,7 @@ void hilitePath(pos path[1000], short steps, boolean unhilite) {
 }
 
 // More expensive than hilitePath(__, __, true), but you don't need access to the path itself.
-void clearCursorPath() {
+void clearCursorPath(void) {
     short i, j;
 
     if (!rogue.playbackMode) { // There are no cursor paths during playback.
@@ -89,14 +89,14 @@ void clearCursorPath() {
     }
 }
 
-void hideCursor() {
+void hideCursor(void) {
     // Drop out of cursor mode if we're in it, and hide the path either way.
     rogue.cursorMode = false;
     rogue.cursorPathIntensity = (rogue.cursorMode ? 50 : 20);
     rogue.cursorLoc = INVALID_POS;
 }
 
-void showCursor() {
+void showCursor(void) {
     // Return or enter turns on cursor mode. When the path is hidden, move the cursor to the player.
     if (!isPosInMap(rogue.cursorLoc)) {
         rogue.cursorLoc = player.loc;
@@ -331,7 +331,7 @@ static short actionMenu(short x, boolean playingBack) {
         }
         buttons[buttonCount].hotkey[0] = FEATS_KEY;
         buttonCount++;
-        DEBUG {
+        if (WIZARD_MODE) {
             if (KEYBOARD_LABELS) {
                 sprintf(buttons[buttonCount].text, "  %sC: %sCreate item or monster  ", yellowColorEscape, whiteColorEscape);
             } else {
@@ -534,7 +534,7 @@ static void initializeMenuButtons(buttonState *state, brogueButton buttons[5]) {
 
 
 // This is basically the main loop for the game.
-void mainInputLoop() {
+void mainInputLoop(void) {
     pos oldTargetLoc = { 0, 0 };
     short steps, oldRNG, dir;
     pos path[1000];
@@ -858,7 +858,7 @@ void mainInputLoop() {
 
 #define MILLISECONDS_FOR_CAUTION    100
 
-void considerCautiousMode() {
+void considerCautiousMode(void) {
     /*
     signed long oldMilliseconds = rogue.milliseconds;
     rogue.milliseconds = MILLISECONDS;
@@ -906,7 +906,7 @@ static void commitBuffer(screenDisplayBuffer *buf, screenDisplayBuffer *prev) {
 
 // Only cells which have changed since the previous commitDraws are actually
 // drawn. Pushes each display buffer to its corresponding rendering layer.
-void commitDraws() {
+void commitDraws(void) {
     plotToUiLayer = false;
     commitBuffer(&dungeonDisplayBuffer, &prevDungeonCells);
     plotToUiLayer = true;
@@ -916,7 +916,7 @@ void commitDraws() {
 
 // flags the entire window as needing to be redrawn at next flush.
 // very low level -- does not interface with the guts of the game.
-void refreshScreen() {
+void refreshScreen(void) {
     plotToUiLayer = false;
     for (int i = 0; i < COLS; i++) {
         for (int j = 0; j < ROWS; j++) {
@@ -951,7 +951,7 @@ void refreshScreen() {
 }
 
 // higher-level redraw
-void displayLevel() {
+void displayLevel(void) {
     short i, j;
 
     for( i=0; i<DCOLS; i++ ) {
@@ -1117,7 +1117,7 @@ static boolean glyphIsWallish(enum displayGlyph glyph) {
     }
 }
 
-static enum monsterTypes randomAnimateMonster() {
+static enum monsterTypes randomAnimateMonster(void) {
     /* Randomly pick an animate and vulnerable monster type. Used by
     getCellAppearance for hallucination effects. */
     static int listLength = 0;
@@ -1900,7 +1900,7 @@ void plotForegroundChar(enum displayGlyph inputChar, short x, short y, const col
 }
 
 // Debug feature: display the level to the screen without regard to lighting, field of view, etc.
-void dumpLevelToScreen() {
+void dumpLevelToScreen(void) {
     short i, j;
     pcell backup;
 
@@ -1965,7 +1965,7 @@ void hiliteCharGrid(char hiliteCharGrid[DCOLS][DROWS], const color *hiliteColor,
     restoreRNG;
 }
 
-void blackOutScreen() {
+void blackOutScreen(void) {
     short i, j;
 
     for (i=0; i<COLS; i++) {
@@ -2160,7 +2160,7 @@ void colorFlash(const color *theColor, unsigned long reqTerrainFlags,
         for (j = max(y - maxRadius, 0); j <= min(y + maxRadius, DROWS - 1); j++) {
             if ((!reqTerrainFlags || cellHasTerrainFlag((pos){ reqTerrainFlags, i }, j))
                 && (!reqTileFlags || (pmap[i][j].flags & reqTileFlags))
-                && (i-x) * (i-x) + (j-y) * (j-y) <= maxRadius * maxRadius) {
+                && withinBlastRadius((pos){ x, y }, (pos){ i, j }, maxRadius)) {
 
                 tileQualifies[i][j] = true;
                 localRadius[i][j] = fp_sqrt(((i-x) * (i-x) + (j-y) * (j-y)) * FP_FACTOR) / FP_FACTOR;
@@ -2175,9 +2175,10 @@ void colorFlash(const color *theColor, unsigned long reqTerrainFlags,
         return;
     }
 
-    for (k = 1; k <= frames; k++) {
+    // Grow the wave over `frames` steps, ending at the full radius, then clear the highlight.
+    for (k = 1; k <= frames + 1; k++) {
         currentRadius = max(1, maxRadius * k / frames);
-        fadeOut = min(100, (frames - k) * 100 * 5 / frames);
+        fadeOut = min(100, (frames - k + 1) * 100 * 5 / frames);
         for (i = max(x - maxRadius, 0); i <= min(x + maxRadius, DCOLS - 1); i++) {
             for (j = max(y - maxRadius, 0); j <= min(y + maxRadius, DROWS - 1); j++) {
                 if (tileQualifies[i][j] && (localRadius[i][j] <= currentRadius)) {
@@ -2295,7 +2296,7 @@ void funkyFade(screenDisplayBuffer *displayBuf, const color *colorStart,
     restoreRNG;
 }
 
-static void displayWaypoints() {
+static void displayWaypoints(void) {
     short i, j, w, lowestDistance;
 
     for (i=0; i<DCOLS; i++) {
@@ -2315,7 +2316,7 @@ static void displayWaypoints() {
     displayLevel();
 }
 
-static void displayMachines() {
+static void displayMachines(void) {
     short i, j;
     color foreColor, backColor, machineColors[50];
     enum displayGlyph dchar;
@@ -2353,7 +2354,7 @@ static void displayMachines() {
 }
 
 #define CHOKEMAP_DISPLAY_CUTOFF 160
-static void displayChokeMap() {
+static void displayChokeMap(void) {
     short i, j;
     color foreColor, backColor;
     enum displayGlyph dchar;
@@ -2378,7 +2379,7 @@ static void displayChokeMap() {
     displayLevel();
 }
 
-static void displayLoops() {
+static void displayLoops(void) {
     short i, j;
     color foreColor, backColor;
     enum displayGlyph dchar;
@@ -2713,7 +2714,7 @@ void executeKeystroke(signed long keystroke, boolean controlKey, boolean shiftKe
             displayFeatsScreen();
             break;
         case CREATE_ITEM_MONSTER_KEY:
-            DEBUG {
+            if (WIZARD_MODE) {
                 dialogCreateItemOrMonster();
             }
             break;
@@ -2764,10 +2765,12 @@ void executeKeystroke(signed long keystroke, boolean controlKey, boolean shiftKe
                 copyDisplayBuffer(&dbuf, &dungeonDisplayBuffer);
                 funkyFade(dbuf, &white, 0, 100, mapToWindowX(player.loc.x), mapToWindowY(player.loc.y), false);
             }*/
-            DEBUG displayLoops();
-            DEBUG displayChokeMap();
-            DEBUG displayMachines();
-            DEBUG displayWaypoints();
+            DEBUG {
+                displayLoops();
+                displayChokeMap();
+                displayMachines();
+                displayWaypoints();
+            }
 
 #ifdef LOG_LIGHTS
             logLights();
@@ -2782,7 +2785,7 @@ void executeKeystroke(signed long keystroke, boolean controlKey, boolean shiftKe
                 enableEasyMode();
             //}
             break;
-        case PRINTSCREEN_KEY:
+        case SCREENSHOT_KEY:
             if (takeScreenshot()) {
                 flashTemporaryAlert(" Screenshot saved in save directory ", 2000);
             }
@@ -2940,7 +2943,7 @@ void flashTemporaryAlert(char *message, int time) {
     flashMessage(message, (COLS - strLenWithoutEscapes(message)) / 2, ROWS / 2, time, &teal, &black);
 }
 
-void waitForAcknowledgment() {
+void waitForAcknowledgment(void) {
     rogueEvent theEvent;
 
     if (rogue.autoPlayingLevel || (rogue.playbackMode && !rogue.playbackOOS) || nonInteractivePlayback) {
@@ -2956,7 +2959,7 @@ void waitForAcknowledgment() {
                || theEvent.eventType == MOUSE_UP));
 }
 
-void waitForKeystrokeOrMouseClick() {
+void waitForKeystrokeOrMouseClick(void) {
     rogueEvent theEvent;
     do {
         nextBrogueEvent(&theEvent, false, false, false);
@@ -3039,13 +3042,13 @@ void displayMonsterFlashes(boolean flashingEnabled) {
     restoreRNG;
 }
 
-static void dequeueEvent() {
+static void dequeueEvent(void) {
     rogueEvent returnEvent;
     nextBrogueEvent(&returnEvent, false, false, true);
 }
 
 // Empty the message archive
-void clearMessageArchive() {
+void clearMessageArchive(void) {
     messageArchivePosition = 0;
 }
 
@@ -3236,7 +3239,7 @@ void formatRecentMessages(char buffer[][COLS*2], size_t height, short *linesForm
 }
 
 // Display recent archived messages after recalculating message confirmations.
-void displayRecentMessages() {
+void displayRecentMessages(void) {
     short i;
     char messageBuffer[MESSAGE_LINES][COLS*2];
 
@@ -3386,7 +3389,7 @@ static short scrollMessageArchive(char messages[MESSAGE_ARCHIVE_LINES][COLS*2], 
     return offset;
 }
 
-void displayMessageArchive() {
+void displayMessageArchive(void) {
     short length, offset, height;
     char messageBuffer[MESSAGE_ARCHIVE_LINES][COLS*2];
 
@@ -3547,7 +3550,7 @@ void message(const char *msg, unsigned long flags) {
 }
 
 // Only used for the "you die..." message, to enable posthumous inventory viewing.
-void displayMoreSignWithoutWaitingForAcknowledgment() {
+void displayMoreSignWithoutWaitingForAcknowledgment(void) {
     if (strLenWithoutEscapes(displayedMessage[0]) < DCOLS - 8 || messagesUnconfirmed > 0) {
         printString("--MORE--", COLS - 8, MESSAGE_LINES-1, &black, &white, 0);
     } else {
@@ -3555,7 +3558,7 @@ void displayMoreSignWithoutWaitingForAcknowledgment() {
     }
 }
 
-void displayMoreSign() {
+void displayMoreSign(void) {
     short i;
 
     if (rogue.autoPlayingLevel) {
@@ -3642,7 +3645,7 @@ const color *messageColorFromVictim(creature *monst) {
     }
 }
 
-void updateMessageDisplay() {
+void updateMessageDisplay(void) {
     short i, j, m;
     color messageColor;
 
@@ -3675,7 +3678,7 @@ void updateMessageDisplay() {
 }
 
 // Does NOT clear the message archive.
-void deleteMessages() {
+void deleteMessages(void) {
     short i;
     for (i=0; i<MESSAGE_LINES; i++) {
         displayedMessage[i][0] = '\0';
@@ -3683,7 +3686,7 @@ void deleteMessages() {
     confirmMessages();
 }
 
-void confirmMessages() {
+void confirmMessages(void) {
     messagesUnconfirmed = 0;
     updateMessageDisplay();
 }
@@ -4094,9 +4097,9 @@ char nextKeyPress(boolean textInput) {
     return theEvent.param1;
 }
 
-#define BROGUE_HELP_LINE_COUNT  33
+#define BROGUE_HELP_LINE_COUNT  34
 
-void printHelpScreen() {
+void printHelpScreen(void) {
     short i, j;
     char helpText[BROGUE_HELP_LINE_COUNT][DCOLS*3] = {
         "",
@@ -4122,14 +4125,15 @@ void printHelpScreen() {
         "              x  ****auto-explore (control-x: fast forward)",
         "              A  ****autopilot (control-A: fast forward)",
         "              M  ****display old messages",
-        "              G  ****toggle graphical tiles (when available)",
+        "    <space/esc>  ****clear message or cancel command",
+        "             F2  ****take a screenshot (when available)",
         "",
         "              S  ****save and exit",
         "              Q  ****quit and abandon game",
         "",
         "              \\  ****disable/enable color effects",
         "              ]  ****display/hide stealth range",
-        "    <space/esc>  ****clear message or cancel command",
+        "              G  ****toggle graphical tiles (when available)",
         "",
         "        -- press space or click to continue --"
     };
@@ -4169,7 +4173,7 @@ void printHelpScreen() {
 }
 
 /// @brief Display the feats screen. Lists all feats and their achievement status.
-void displayFeatsScreen() {
+void displayFeatsScreen(void) {
     char availableColorEscape[5] = "", achievedColorEscape[5] = "", failedColorEscape[5] = "";
     encodeMessageColor(availableColorEscape, 0, &white);
     encodeMessageColor(achievedColorEscape, 0, &advancementMessageColor);
@@ -4332,7 +4336,7 @@ void displayGrid(short **map) {
 }
 
 /// @brief Display a message with the seed #, turn #, game mode (except normal), and game version
-void printSeed() {
+void printSeed(void) {
     char buf[COLS];
     char mode[14] = "";
 
@@ -4419,12 +4423,12 @@ void highlightScreenCell(short x, short y, const color *highlightColor, short st
 
 // Like `armorValueIfUnenchanted` for the currently-equipped armor, but takes the penalty from
 // donning into account.
-static short estimatedArmorValue() {
-    short retVal = armorValueIfUnenchanted(rogue.armor) - player.status[STATUS_DONNING];
+static float estimatedArmorValue(void) {
+    float retVal = armorValueIfUnenchanted(rogue.armor) - player.status[STATUS_DONNING];
     return max(0, retVal);
 }
 
-static short creatureHealthChangePercent(creature *monst) {
+static short creatureHealthChangePercent(const creature *monst) {
     if (monst->previousHealthPoints <= 0) {
         return 0;
     }
@@ -4433,7 +4437,7 @@ static short creatureHealthChangePercent(creature *monst) {
 }
 
 // returns the y-coordinate after the last line printed
-short printMonsterInfo(creature *monst, short y, boolean dim, boolean highlight) {
+short printMonsterInfo(const creature *monst, short y, boolean dim, boolean highlight) {
     char buf[COLS * 2], buf2[COLS * 2], monstName[COLS], tempColorEscape[5], grayColorEscape[5];
     enum displayGlyph monstChar;
     color monstForeColor, monstBackColor, healthBarColor, tempColor;
@@ -4626,13 +4630,13 @@ short printMonsterInfo(creature *monst, short y, boolean dim, boolean highlight)
                         tempColorEscape,
                         rogue.strength - player.weaknessAmount,
                         grayColorEscape,
-                        displayedArmorValue());
+                        (int) displayedArmorValue());
             } else {
                 sprintf(buf, "Str: %s%i%s  Armor: %i?",
                         tempColorEscape,
                         rogue.strength - player.weaknessAmount,
                         grayColorEscape,
-                        estimatedArmorValue());
+                        (int) estimatedArmorValue());
             }
             //buf[20] = '\0';
             printString("                    ", 0, y, &white, &black, 0);
@@ -4728,7 +4732,7 @@ void describeHallucinatedItem(char *buf) {
 }
 
 // Returns the y-coordinate after the last line printed.
-short printItemInfo(item *theItem, short y, boolean dim, boolean highlight) {
+short printItemInfo(const item *theItem, short y, boolean dim, boolean highlight) {
     char name[COLS * 3];
     enum displayGlyph itemChar;
     color itemForeColor, itemBackColor;
@@ -4958,7 +4962,7 @@ short printTextBox(char *textBuf, short x, short y, short width,
     }
 }
 
-void printMonsterDetails(creature *monst) {
+void printMonsterDetails(const creature *monst) {
     char textBuf[COLS * 100];
     monsterDetails(textBuf, monst);
     printTextBox(textBuf, monst->loc.x, 0, 0, &white, &black, NULL, 0);
@@ -5046,7 +5050,7 @@ unsigned long printCarriedItemDetails(item *theItem,
 }
 
 // Returns true if an action was taken.
-void printFloorItemDetails(item *theItem) {
+void printFloorItemDetails(const item *theItem) {
     char textBuf[COLS * 100];
     itemDetails(textBuf, theItem);
 

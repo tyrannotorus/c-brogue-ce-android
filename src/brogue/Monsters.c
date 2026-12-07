@@ -50,6 +50,22 @@ void mutateMonster(creature *monst, short mutationIndex) {
     }
 }
 
+// Returns whether the given mutation can be applied to a monster of the given type. Mutations that set
+// their own dungeon feature would replace the monster's passive gas (e.g. the zombie's rot gas), so they
+// are not allowed on monsters that have one.
+boolean mutationAllowedForMonster(const creatureType *monsterType, short mutationIndex) {
+    const mutation *theMut = &(mutationCatalog[mutationIndex]);
+    if ((monsterType->flags & theMut->forbiddenFlags)
+        || (monsterType->abilityFlags & theMut->forbiddenAbilityFlags)) {
+        return false;
+    }
+    if (monsterType->DFChance > 0 && monsterType->DFType > 0 && theMut->DFType > 0
+        && dungeonFeatureCatalog[monsterType->DFType].layer == GAS) {
+        return false;
+    }
+    return true;
+}
+
 // Allocates space, generates a creature of the given type,
 // prepends it to the list of creatures, and returns a pointer to that creature. Note that the creature
 // is not given a map location here!
@@ -80,9 +96,7 @@ creature *generateMonster(short monsterID, boolean itemPossible, boolean mutatio
 
         if (rand_percent(mutationChance)) {
             mutationAttempt = rand_range(0, NUMBER_MUTATORS - 1);
-            if (!(monst->info.flags & mutationCatalog[mutationAttempt].forbiddenFlags)
-                && !(monst->info.abilityFlags & mutationCatalog[mutationAttempt].forbiddenAbilityFlags)) {
-
+            if (mutationAllowedForMonster(&monst->info, mutationAttempt)) {
                 mutateMonster(monst, mutationAttempt);
             }
         }
@@ -163,7 +177,7 @@ void initializeMonster(creature *monst, boolean itemPossible) {
 /// @brief Checks if the player knows a monster's location via telepathy or entrancement.
 /// @param monst the monster
 /// @return true if the monster is either entranced or revealed by telepathy
-boolean monsterRevealed(creature *monst) {
+boolean monsterRevealed(const creature *monst) {
     if (monst == &player) {
         return false;
     } else if (monst->bookkeepingFlags & MB_TELEPATHICALLY_REVEALED) {
@@ -226,7 +240,7 @@ boolean monsterIsHidden(const creature *monst, const creature *observer) {
 /// verbiage used in combat/dungeon messages (or whether a message appears at all).
 /// @param monst the monster
 /// @return true if the monster is not hidden and the player knows its location
-boolean canSeeMonster(creature *monst) {
+boolean canSeeMonster(const creature *monst) {
     if (monst == &player) {
         return true;
     }
@@ -242,7 +256,7 @@ boolean canSeeMonster(creature *monst) {
 /// darkening is a factor because it affects a cell's VISIBLE flag.
 /// @param monst the monster
 /// @return true if the player can physically see the monster
-boolean canDirectlySeeMonster(creature *monst) {
+boolean canDirectlySeeMonster(const creature *monst) {
     if (monst == &player) {
         return true;
     }
@@ -252,7 +266,7 @@ boolean canDirectlySeeMonster(creature *monst) {
     return false;
 }
 
-void monsterName(char *buf, creature *monst, boolean includeArticle) {
+void monsterName(char *buf, const creature *monst, boolean includeArticle) {
     short oldRNG;
 
     if (monst == &player) {
@@ -406,7 +420,7 @@ void initializeGender(creature *monst) {
 }
 
 /// @brief Sets the character used to represent the player in the game, based on the game mode
-void setPlayerDisplayChar() {
+void setPlayerDisplayChar(void) {
     if (rogue.mode == GAME_MODE_EASY) {
         player.info.displayChar = G_DEMON;
     } else {
@@ -432,7 +446,7 @@ boolean stringsMatch(const char *str1, const char *str2) {
 //  2 = male
 //  3 = female
 //  4 = neuter
-void resolvePronounEscapes(char *text, creature *monst) {
+void resolvePronounEscapes(char *text, const creature *monst) {
     short pronounType, gender, i;
     char *insert, *scan;
     boolean capitalize;
@@ -572,9 +586,9 @@ creature *cloneMonster(creature *monst, boolean announce, boolean placeClone) {
     newMonst->safetyMap = NULL;
     newMonst->carriedItem = NULL;
     if (monst->carriedMonster) {
-        creature *parentMonst = cloneMonster(monst->carriedMonster, false, false); // Also clone the carriedMonster
-        removeCreature(monsters, parentMonst); // The cloned create will be added to the world, which we immediately undo.
-        removeCreature(dormantMonsters, parentMonst); // in case it's added as a dormant creature? TODO: is this possible?
+        newMonst->carriedMonster = cloneMonster(monst->carriedMonster, false, false); // Also clone the carriedMonster
+        removeCreature(monsters, newMonst->carriedMonster); // The cloned creature will be added to the world, which we immediately undo.
+        removeCreature(dormantMonsters, newMonst->carriedMonster); // in case it's added as a dormant creature? TODO: is this possible?
     }
     newMonst->ticksUntilTurn = 101;
     if (!(monst->creatureState == MONSTER_ALLY)) {
@@ -616,6 +630,8 @@ creature *cloneMonster(creature *monst, boolean announce, boolean placeClone) {
         newMonst->info.defense = 0;
         strcpy(newMonst->info.monsterName, "clone");
         newMonst->creatureState = MONSTER_ALLY;
+
+        rogue.featRecord[FEAT_MIRROR_IMAGE] = true;
     }
 
     if (monst->creatureState == MONSTER_ALLY
@@ -638,7 +654,7 @@ creature *cloneMonster(creature *monst, boolean announce, boolean placeClone) {
     return newMonst;
 }
 
-unsigned long forbiddenFlagsForMonster(creatureType *monsterType) {
+unsigned long forbiddenFlagsForMonster(const creatureType *monsterType) {
     unsigned long flags;
 
     flags = T_PATHING_BLOCKER;
@@ -660,7 +676,7 @@ unsigned long forbiddenFlagsForMonster(creatureType *monsterType) {
     return flags;
 }
 
-unsigned long avoidedFlagsForMonster(creatureType *monsterType) {
+unsigned long avoidedFlagsForMonster(const creatureType *monsterType) {
     unsigned long flags;
 
     flags = forbiddenFlagsForMonster(monsterType) | T_HARMFUL_TERRAIN | T_SACRED;
@@ -680,7 +696,7 @@ unsigned long avoidedFlagsForMonster(creatureType *monsterType) {
     return flags;
 }
 
-boolean monsterCanSubmergeNow(creature *monst) {
+boolean monsterCanSubmergeNow(const creature *monst) {
     return ((monst->info.flags & MONST_SUBMERGES)
             && cellHasTMFlag(monst->loc, TM_ALLOWS_SUBMERGING)
             && !cellHasTerrainFlag(monst->loc, T_OBSTRUCTS_PASSABILITY)
@@ -906,9 +922,10 @@ void fadeInMonster(creature *monst) {
     enum displayGlyph displayChar;
     getCellAppearance(monst->loc, &displayChar, &fColor, &bColor);
     flashMonster(monst, &bColor, 100);
+    refreshDungeonCell(monst->loc);
 }
 
-creatureList createCreatureList() {
+creatureList createCreatureList(void) {
     creatureList list;
     list.head = NULL;
     return list;
@@ -1068,7 +1085,7 @@ static boolean summonMinions(creature *summoner) {
 }
 
 // Generates and places monsters for the level.
-void populateMonsters() {
+void populateMonsters(void) {
     if (!MONSTERS_ENABLED) {
         return;
     }
@@ -1089,7 +1106,7 @@ boolean getRandomMonsterSpawnLocation(short *x, short *y) {
     grid = allocGrid();
     fillGrid(grid, 0);
     calculateDistances(grid, player.loc.x, player.loc.y, T_DIVIDES_LEVEL, NULL, true, true);
-    getTerrainGrid(grid, 0, (T_PATHING_BLOCKER | T_HARMFUL_TERRAIN), (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS | IN_FIELD_OF_VIEW));
+    getTerrainGrid(grid, 0, (T_PATHING_BLOCKER | T_HARMFUL_TERRAIN), (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS | IN_FIELD_OF_VIEW | IS_IN_MACHINE));
     findReplaceGrid(grid, -30000, DCOLS/2-1, 0);
     findReplaceGrid(grid, 30000, 30000, 0);
     findReplaceGrid(grid, DCOLS/2, 30000-1, 1);
@@ -1112,7 +1129,7 @@ boolean getRandomMonsterSpawnLocation(short *x, short *y) {
     return true;
 }
 
-void spawnPeriodicHorde() {
+void spawnPeriodicHorde(void) {
     creature *monst;
     short x, y;
 
@@ -1301,9 +1318,9 @@ unsigned long discoveredTerrainFlagsAtLoc(pos loc) {
     return flags;
 }
 
-boolean monsterAvoids(creature *monst, pos p) {
+boolean monsterAvoids(const creature *monst, pos p) {
     unsigned long terrainImmunities;
-    creature *defender;
+    const creature *defender;
     unsigned long tFlags, cFlags;
 
     getLocationFlags(p.x, p.y, &tFlags, NULL, &cFlags, monst == &player);
@@ -1782,14 +1799,12 @@ void updateMonsterState(creature *monst) {
         }
     } else if (monst->creatureMode == MODE_NORMAL
                && monst->creatureState == MONSTER_FLEEING
-               && !(monst->status[STATUS_MAGICAL_FEAR])
                && closestFearedEnemy >= 3) {
 
         monst->creatureState = MONSTER_TRACKING_SCENT;
     } else if (monst->creatureMode == MODE_PERM_FLEEING
                && monst->creatureState == MONSTER_FLEEING
                && (monst->info.abilityFlags & MA_HIT_STEAL_FLEE)
-               && !(monst->status[STATUS_MAGICAL_FEAR])
                && !(monst->carriedItem)) {
 
         monst->creatureMode = MODE_NORMAL;
@@ -1803,7 +1818,6 @@ void updateMonsterState(creature *monst) {
     } else if (monst->creatureMode == MODE_NORMAL
                && monst->creatureState == MONSTER_FLEEING
                && (monst->info.flags & MONST_FLEES_NEAR_DEATH)
-               && !(monst->status[STATUS_MAGICAL_FEAR])
                && monst->currentHP >= monst->info.maxHP * 3 / 4) {
 
         if ((monst->bookkeepingFlags & MB_FOLLOWER) && monst->leader == &player) {
@@ -1929,20 +1943,12 @@ void decrementMonsterStatus(creature *monst) {
             case STATUS_DISCORDANT:
                 if (monst->status[i] && !--monst->status[i]) {
                     if (monst->creatureState == MONSTER_FLEEING
-                        && !monst->status[STATUS_MAGICAL_FEAR]
                         && monst->leader == &player) {
 
                         monst->creatureState = MONSTER_ALLY;
                         if (monst->carriedItem) {
                             makeMonsterDropItem(monst);
                         }
-                    }
-                }
-                break;
-            case STATUS_MAGICAL_FEAR:
-                if (monst->status[i]) {
-                    if (!--monst->status[i]) {
-                        monst->creatureState = (monst->leader == &player ? MONSTER_ALLY : MONSTER_TRACKING_SCENT);
                     }
                 }
                 break;
@@ -1977,8 +1983,7 @@ void decrementMonsterStatus(creature *monst) {
     if (monsterCanSubmergeNow(monst) && !(monst->bookkeepingFlags & MB_SUBMERGED)) {
         if (rand_percent(20)) {
             monst->bookkeepingFlags |= MB_SUBMERGED;
-            if (!monst->status[STATUS_MAGICAL_FEAR]
-                && monst->creatureState == MONSTER_FLEEING
+            if (monst->creatureState == MONSTER_FLEEING
                 && (!(monst->info.flags & MONST_FLEES_NEAR_DEATH) || monst->currentHP >= monst->info.maxHP * 3 / 4)) {
 
                 monst->creatureState = MONSTER_TRACKING_SCENT;
@@ -1991,7 +1996,7 @@ void decrementMonsterStatus(creature *monst) {
     }
 }
 
-boolean traversiblePathBetween(creature *monst, short x2, short y2) {
+boolean traversiblePathBetween(const creature *monst, short x2, short y2) {
     pos originLoc = monst->loc;
     pos targetLoc = (pos){ .x = x2, .y = y2 };
 
@@ -2137,7 +2142,6 @@ static boolean creatureEligibleForSwarming(creature *monst) {
         || monst->status[STATUS_CONFUSED]
         || monst->status[STATUS_STUCK]
         || monst->status[STATUS_PARALYZED]
-        || monst->status[STATUS_MAGICAL_FEAR]
         || monst->status[STATUS_LIFESPAN_REMAINING] == 1
         || (monst->bookkeepingFlags & (MB_SEIZED | MB_SEIZING))) {
 
@@ -2354,7 +2358,7 @@ boolean monsterBlinkToPreferenceMap(creature *monst, short **preferenceMap, bool
         }
         monst->ticksUntilTurn = monst->attackSpeed * (monst->info.flags & MONST_CAST_SPELLS_SLOWLY ? 2 : 1);
         theBolt = boltCatalog[theBoltType];
-        zap(origin, bestTarget, &theBolt, false, false);
+        zap(origin, bestTarget, &theBolt, false);
         return true;
     }
     return false;
@@ -2406,7 +2410,7 @@ static boolean monsterBlinkToSafety(creature *monst) {
     return monsterBlinkToPreferenceMap(monst, blinkSafetyMap, false);
 }
 
-boolean monsterSummons(creature *monst, boolean alwaysUse) {
+boolean monsterSummons(creature *monst) {
     short minionCount = 0;
 
     if (monst->info.abilityFlags & (MA_CAST_SUMMON)) {
@@ -2439,10 +2443,7 @@ boolean monsterSummons(creature *monst, boolean alwaysUse) {
                 }
             }
         }
-        if (alwaysUse && minionCount < 50) {
-            summonMinions(monst);
-            return true;
-        } else if (monst->info.abilityFlags & MA_ENTER_SUMMONS) {
+        if (monst->info.abilityFlags & MA_ENTER_SUMMONS) {
             if (!rand_range(0, 7)) {
                 summonMinions(monst);
                 return true;
@@ -2460,7 +2461,7 @@ boolean monsterSummons(creature *monst, boolean alwaysUse) {
 /// @brief Checks if a creature has any negatable status effects
 /// @param monst The creature
 /// @return True if the creature has any negatable status effects
-boolean canNegateCreatureStatusEffects(creature *monst) {
+boolean canNegateCreatureStatusEffects(const creature *monst) {
 
     if (!monst || (monst->info.flags & MONST_INVULNERABLE)) {
         return false;
@@ -2499,7 +2500,7 @@ void negateCreatureStatusEffects(creature *monst) {
 /// @brief Checks if a monster will be affected by negation
 /// @param monst The monster
 /// @return True if negation will have an effect
-boolean monsterIsNegatable(creature *monst) {
+boolean monsterIsNegatable(const creature *monst) {
 
     if (monst->info.flags & MONST_INVULNERABLE) {
         return false;
@@ -2707,10 +2708,6 @@ static boolean specificallyValidBoltTarget(creature *caster, creature *target, e
                     // Non-allied monsters will dispel entrancement on their own kind.
                     return true;
                 }
-                if (target->status[STATUS_MAGICAL_FEAR]) {
-                    // Dispel magical fear.
-                    return true;
-                }
             }
             return false; // Don't cast negation unless there's a good reason.
             break;
@@ -2766,7 +2763,7 @@ static void monsterCastSpell(creature *caster, creature *target, enum boltType b
     theBolt = boltCatalog[boltIndex];
     pos originLoc = caster->loc;
     pos targetLoc = target->loc;
-    zap(originLoc, targetLoc, &theBolt, false, false);
+    zap(originLoc, targetLoc, &theBolt, false);
 
     if (player.currentHP <= 0) {
         gameOver(monsterCatalog[caster->info.monsterID].monsterName, false);
@@ -2806,7 +2803,7 @@ static boolean monstUseBolt(creature *monst) {
 
 // returns whether the monster did something (and therefore ended its turn)
 static boolean monstUseMagic(creature *monst) {
-    if (monsterSummons(monst, (monst->info.flags & MONST_ALWAYS_USE_ABILITY))) {
+    if (monsterSummons(monst)) {
         return true;
     } else if (monstUseBolt(monst)) {
         return true;
@@ -2944,23 +2941,23 @@ void unAlly(creature *monst) {
     }
 }
 
-boolean monsterFleesFrom(creature *monst, creature *defender) {
-    const short x = monst->loc.x;
-    const short y = monst->loc.y;
+boolean monsterFleesFrom(const creature *monst, const creature *defender) {
+    const short dist = distanceBetween(monst->loc, defender->loc);
 
     if (!monsterWillAttackTarget(defender, monst)) {
         return false;
     }
 
-    if (distanceBetween((pos){x, y}, defender->loc) >= 4) {
-        return false;
-    }
-
-    if ((defender->info.flags & (MONST_IMMUNE_TO_WEAPONS | MONST_INVULNERABLE))
+    if (dist <= 6 // Stay farther away from invulnerable monsters
+        && (defender->info.flags & (MONST_IMMUNE_TO_WEAPONS | MONST_INVULNERABLE))
         && !(defender->info.flags & MONST_IMMOBILE)) {
         // Don't charge if the monster is damage-immune and is NOT immobile;
         // i.e., keep distance from revenants and stone guardians but not mirror totems.
         return true;
+    }
+
+    if (dist >= 4) {
+        return false;
     }
 
     if (monst->creatureState == MONSTER_ALLY && !monst->status[STATUS_DISCORDANT]
@@ -3104,7 +3101,7 @@ static void moveAlly(creature *monst) {
 
             return;
         }
-        if (monsterSummons(monst, (monst->info.flags & MONST_ALWAYS_USE_ABILITY))) {
+        if (monsterSummons(monst)) {
             return;
         }
         if (!rogue.updatedAllySafetyMapThisTurn) {
@@ -3185,6 +3182,7 @@ static void moveAlly(creature *monst) {
                     && distanceBetween((pos){x, y}, target->loc) < shortestDistance
                     && traversiblePathBetween(monst, target->loc.x, target->loc.y)
                     && (!monsterAvoids(monst, target->loc) || (target->info.flags & MONST_ATTACKABLE_THRU_WALLS))
+                    && (!attackWouldBeFutile(monst, target)) // Check each target
                     && (!target->status[STATUS_INVISIBLE] || ((monst->info.flags & MONST_ALWAYS_USE_ABILITY) || rand_percent(33)))) {
 
                     enemyMap[target->loc.x][target->loc.y] = 0;
@@ -3274,6 +3272,11 @@ static boolean updateMonsterCorpseAbsorption(creature *monst) {
                 monst->status[STATUS_LEVITATING] = monst->maxStatus[STATUS_LEVITATING] = 1000; // won't decrease
                 monst->info.flags &= ~(MONST_RESTRICTED_TO_LIQUID | MONST_SUBMERGES);
                 monst->bookkeepingFlags &= ~(MB_SUBMERGED);
+
+                if ((monst->info.monsterID == MK_KRAKEN) 
+                    && monstersAreTeammates(monst, &player)) { // just in case
+                    rogue.featRecord[FEAT_ESOTERIC] = true;
+                }
             }
             if (monst->info.flags & MONST_IMMUNE_TO_FIRE) {
                 monst->status[STATUS_IMMUNE_TO_FIRE] = monst->maxStatus[STATUS_IMMUNE_TO_FIRE] = 1000; // won't decrease
@@ -3348,6 +3351,16 @@ void monstersTurn(creature *monst) {
     }
 
     if (monst->bookkeepingFlags & MB_IS_DYING) {
+        return;
+    }
+
+    // #855: a kraken or eel beached on dry land writhes helplessly -- it cannot seize, attack, or
+    // move. The info box already describes this state; enforce it here. Any seize it was holding is
+    // released in applyInstantTileEffectsToCreature above.
+    if ((monst->info.flags & MONST_RESTRICTED_TO_LIQUID)
+        && !cellHasTMFlag(monst->loc, TM_ALLOWS_SUBMERGING)) {
+
+        monst->ticksUntilTurn = monst->movementSpeed;
         return;
     }
 
@@ -3487,7 +3500,7 @@ void monstersTurn(creature *monst) {
             return;
         }
 
-        if (monsterSummons(monst, (monst->info.flags & MONST_ALWAYS_USE_ABILITY))) {
+        if (monsterSummons(monst)) {
             return;
         }
 
@@ -3503,8 +3516,7 @@ void monstersTurn(creature *monst) {
             for (creatureIterator it = iterateCreatures(monsters); !handledPlayer || hasNextCreature(it);) {
                 creature *ally = !handledPlayer ? &player : nextCreature(&it);
                 handledPlayer = true;
-                if (!monst->status[STATUS_MAGICAL_FEAR] // Fearful monsters will never attack.
-                    && monsterWillAttackTarget(monst, ally)
+                if (monsterWillAttackTarget(monst, ally)
                     && distanceBetween((pos){x, y}, ally->loc) <= 1) {
 
                     moveMonster(monst, ally->loc.x - x, ally->loc.y - y); // attack the player if cornered
@@ -3543,8 +3555,11 @@ void monstersTurn(creature *monst) {
 
         // if a captive leader is captive, regenerative and healthy enough to withstand an attack,
         // and we're not poisonous, then approach or attack him.
+        // #903: a paralyzed captive is never attacked -- attacks against paralyzed creatures deal
+        // triple damage (see attack()), which the damage estimate below does not account for.
         if ((monst->bookkeepingFlags & MB_FOLLOWER)
             && (monst->leader->bookkeepingFlags & MB_CAPTIVE)
+            && monst->leader->status[STATUS_PARALYZED] == 0
             && monst->leader->currentHP > (int) (monst->info.damage.upperBound * monsterDamageAdjustmentAmount(monst) / FP_FACTOR)
             && monst->leader->info.turnsBetweenRegen > 0
             && !(monst->info.abilityFlags & MA_POISONS)
@@ -3624,7 +3639,7 @@ void monstersTurn(creature *monst) {
     }
 }
 
-boolean canPass(creature *mover, creature *blocker) {
+boolean canPass(const creature *mover, const creature *blocker) {
 
     if (blocker == &player) {
         return false;
@@ -3632,6 +3647,7 @@ boolean canPass(creature *mover, creature *blocker) {
 
     if (blocker->status[STATUS_CONFUSED]
         || blocker->status[STATUS_STUCK]
+        || mover->status[STATUS_STUCK]
         || blocker->status[STATUS_PARALYZED]
         || blocker->status[STATUS_ENTRANCED]
         || mover->status[STATUS_ENTRANCED]) {
@@ -3714,7 +3730,7 @@ boolean moveMonster(creature *monst, short dx, short dy) {
     short i;
     short confusedDirection, swarmDirection;
     creature *defender = NULL;
-    const creature *hitList[16] = {NULL};
+    creature *hitList[16] = {NULL};
     enum directions dir;
 
     if (dx == 0 && dy == 0) {
@@ -3725,7 +3741,7 @@ boolean moveMonster(creature *monst, short dx, short dy) {
     newY = y + dy;
 
     if (!coordinatesAreInMap(newX, newY)) {
-        //DEBUG printf("\nProblem! Monster trying to move more than one space at a time.");
+        DEBUG printf("\nProblem! Monster trying to move outside the map.");
         return false;
     }
 
@@ -3833,7 +3849,11 @@ boolean moveMonster(creature *monst, short dx, short dy) {
                     monst->loc.y = newY;
                     pmapAt(monst->loc)->flags |= HAS_MONSTER;
 
-                    if (monsterAvoids(defender, (pos){x, y})) { // don't want a flying monster to swap a non-flying monster into lava!
+                    // Only redirect the defender when the vacated tile would kill it
+                    // (lava) or swallow it (chasm). Softer dislikes such as brimstone
+                    // or stairs must not teleport it across the room.
+                    if (monsterAvoids(defender, (pos){x, y})
+                        && cellHasTerrainFlag((pos){x, y}, T_LAVA_INSTA_DEATH | T_AUTO_DESCENT)) { // don't want a flying monster to swap a non-flying monster into lava!
                         defender->loc = getQualifyingPathLocNear((pos){ x, y }, true,
                                                  forbiddenFlagsForMonster(&(defender->info)), HAS_PLAYER,
                                                  forbiddenFlagsForMonster(&(defender->info)), (HAS_PLAYER | HAS_MONSTER | HAS_STAIRS), false);
@@ -3898,6 +3918,8 @@ void initializeStatus(creature *monst) {
     for (i=0; i<NUMBER_OF_STATUS_EFFECTS; i++) {
         monst->status[i] = monst->maxStatus[i] = 0;
     }
+    monst->poisonAmount = 0;
+    monst->weaknessAmount = 0;
 
     if (monst->info.flags & MONST_FIERY) {
         monst->status[STATUS_BURNING] = monst->maxStatus[STATUS_BURNING] = 1000; // won't decrease
@@ -4315,7 +4337,7 @@ static void getMonsterAbilitiesText(const creature *monst, char *abilitiesText, 
     if (includeNonNegatable) {
         if (monst->info.turnsBetweenRegen == 0) {
             strcat(buf, "&does not regenerate");
-        } else if (monst->info.turnsBetweenRegen < 5000) {
+        } else if (monst->info.turnsBetweenRegen < 5) {
             strcat(buf, "&regenerates quickly");
         }
     }
@@ -4370,7 +4392,7 @@ static void getMonsterAbilitiesText(const creature *monst, char *abilitiesText, 
     buildProperCommaString(abilitiesText, buf);
 }
 
-static boolean staffOrWandEffectOnMonsterDescription(char *newText, item *theItem, creature *monst) {
+static boolean staffOrWandEffectOnMonsterDescription(char *newText, const item *theItem, const creature *monst) {
     char theItemName[COLS], monstName[COLS];
     boolean successfulDescription = false;
     fixpt enchant = netEnchant(theItem);
@@ -4487,7 +4509,7 @@ static void summarizePack (packSummary *pack) {
 }
 
 
-void monsterDetails(char buf[], creature *monst) {
+void monsterDetails(char buf[], const creature *monst) {
     char monstName[COLS], capMonstName[COLS], theItemName[COLS * 3], newText[20*COLS];
     short i, combatMath, combatMath2, playerKnownAverageDamage, playerKnownMaxDamage, realArmorValue;
     item *theItem;
@@ -4572,7 +4594,41 @@ void monsterDetails(char buf[], creature *monst) {
         itemName(rogue.armor, theItemName, false, false, NULL);
         sprintf(newText, "Your %s renders you immune to %s.\n     ", theItemName, monstName);
     } else if (monst->info.damage.upperBound * monsterDamageAdjustmentAmount(monst) / FP_FACTOR == 0) {
-        sprintf(newText, "%s deals no direct damage.\n     ", capMonstName);
+        // The monster has no melee attack. If it casts bolts that deal direct
+        // damage (e.g. the flame turret's firebolt), report the strongest one;
+        // damage is rolled with the same formula as a staff of that bolt at the
+        // bolt's magnitude (see the BE_DAMAGE case in updateBolt()). Ally
+        // monsters can learn extra bolts by absorbing corpses, so pick the
+        // worst case rather than the first damaging bolt in the list.
+        const bolt *damageBolt = NULL;
+        short bestBoltDamageHigh = 0;
+        for (i = 0; monst->info.bolts[i] != 0; i++) {
+            const bolt *theBolt = &boltCatalog[monst->info.bolts[i]];
+            if (theBolt->boltEffect == BE_DAMAGE
+                && staffDamageHigh(theBolt->magnitude * FP_FACTOR) > bestBoltDamageHigh) {
+
+                damageBolt = theBolt;
+                bestBoltDamageHigh = staffDamageHigh(theBolt->magnitude * FP_FACTOR);
+            }
+        }
+        if (damageBolt) {
+            short boltDamageLow = staffDamageLow(damageBolt->magnitude * FP_FACTOR);
+            short hitsToDefeat = (player.currentHP + bestBoltDamageHigh - 1) / bestBoltDamageHigh;
+
+            i = strlen(buf);
+            i = encodeMessageColor(buf, i, &badMessageColor);
+
+            sprintf(newText, "%s %s that hits for %i-%i damage, typically hits for %i%% of your current health, and at worst, could defeat you in %i hit%s.\n     ",
+                    capMonstName,
+                    damageBolt->description,
+                    boltDamageLow,
+                    bestBoltDamageHigh,
+                    (int) (100 * (boltDamageLow + bestBoltDamageHigh) / 2 / player.currentHP),
+                    hitsToDefeat,
+                    (hitsToDefeat > 1 ? "s" : ""));
+        } else {
+            sprintf(newText, "%s deals no direct damage.\n     ", capMonstName);
+        }
     } else {
         i = strlen(buf);
         i = encodeMessageColor(buf, i, &badMessageColor);

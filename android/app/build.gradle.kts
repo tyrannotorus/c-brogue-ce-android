@@ -76,8 +76,8 @@ android {
         applicationId = "org.broguece.game"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1150123
-        versionName = "1.15.1.23"
+        versionCode = 1160001
+        versionName = "1.16.0.1"
 
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

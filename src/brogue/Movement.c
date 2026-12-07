@@ -139,7 +139,7 @@ void describedItemName(const item *theItem, char *description, int maxLength) {
     }
 }
 
-void describeLocation(char *buf, short x, short y) {
+void describeLocation(char buf[DCOLS], short x, short y) {
     creature *monst;
     item *theItem, *magicItem;
     boolean standsInTerrain;
@@ -148,12 +148,12 @@ void describeLocation(char *buf, short x, short y) {
     boolean monsterDormant;
     boolean monsterIsPlayer = false;
 
-    char subject[COLS * 3];
-    char verb[COLS * 3];
-    char preposition[COLS * 3];
-    char object[COLS * 3];
+    char subject[COLS * 3] = "";
+    char verb[COLS * 3] = "";
+    char preposition[COLS * 3] = "";
+    char object[COLS * 3] = "";
     char itemLocation[COLS * 3] = "";
-    char adjective[COLS * 3];
+    char adjective[COLS * 3] = "";
 
     assureCosmeticRNG;
 
@@ -301,7 +301,7 @@ void describeLocation(char *buf, short x, short y) {
             subjectMoving = false;
         } else if (monst->status[STATUS_LEVITATING]) {
             strcat(verb, (monsterIsPlayer ? " hovering" : (subjectMoving ? " flying" : " hovering")));
-            strcat(preposition, "over");
+            strcpy(preposition, "over");
             prepositionLocked = true;
         } else if (monsterCanSubmergeNow(monst)) {
             strcat(verb, (subjectMoving ? " gliding" : " drifting"));
@@ -309,7 +309,7 @@ void describeLocation(char *buf, short x, short y) {
             strcat(verb, (subjectMoving ? " swimming" : " struggling"));
         } else if (cellHasTerrainFlag((pos){ x, y }, T_AUTO_DESCENT)) {
             strcat(verb, " suspended in mid-air");
-            strcat(preposition, "over");
+            strcpy(preposition, "over");
             prepositionLocked = true;
             subjectMoving = false;
         } else if (monst->status[STATUS_CONFUSED]) {
@@ -356,9 +356,18 @@ void describeLocation(char *buf, short x, short y) {
                 strcat(itemLocation, standsInTerrain ? " in " : " on ");
                 strcat(itemLocation, tileText(x, y));
             }
-            sprintf(buf, "%s %s %s %s%s.", subject, verb, preposition, object, itemLocation);
-            describedItemName(theItem, object, DCOLS - strlen(buf));
 
+            // This call is only needed for the `strlen()` call just below here
+            sprintf(buf, "%s %s%s %s%s.", subject, verb, preposition, object, itemLocation);
+            describedItemName(theItem, object, DCOLS - strlen(buf));
+            // This `sprintf` call is similar to the one at the end of this function, but that one
+            // adds an extra space; to avoid the extra space in messages like "X is standing  over Y",
+            // we have to use a slightly different version here. A space is added to the end of the
+            // verb (if not already present) a few lines above here, so we shouldn't add a space
+            // after the verb in this `sprintf` call.
+            sprintf(buf, "%s %s%s %s%s.", subject, verb, preposition, object, itemLocation);
+            restoreRNG;
+            return;
         } else {
             if (!prepositionLocked) {
                 strcpy(preposition, subjectMoving ? (standsInTerrain ? "through" : "across")
@@ -385,6 +394,7 @@ void describeLocation(char *buf, short x, short y) {
             strcpy(preposition, standsInTerrain ? (subjectMoving ? "through" : "in")
                    : (subjectMoving ? "across" : "on"));
 
+            // This call is only needed for the `strlen()` call just below here
             sprintf(buf, "%s %s %s %s%s.", subject, verb, preposition, object, itemLocation);
             describedItemName(theItem, subject, DCOLS - strlen(buf));
 
@@ -483,7 +493,7 @@ short randValidDirectionFrom(creature *monst, short x, short y, boolean respectA
     return validDirections[rand_range(0, count - 1)];
 }
 
-void vomit(creature *monst) {
+void vomit(const creature *monst) {
     char buf[COLS], monstName[COLS];
     spawnDungeonFeature(monst->loc.x, monst->loc.y, &dungeonFeatureCatalog[DF_VOMIT], true, false);
 
@@ -502,7 +512,6 @@ static void moveEntrancedMonsters(enum directions dir) {
     for (creatureIterator it = iterateCreatures(monsters); hasNextCreature(it);) {
         creature *monst = nextCreature(&it);
         if (monst->status[STATUS_ENTRANCED]
-            && !monst->status[STATUS_STUCK]
             && !monst->status[STATUS_PARALYZED]
             && !(monst->bookkeepingFlags & MB_CAPTIVE)) {
 
@@ -564,7 +573,7 @@ boolean freeCaptivesEmbeddedAt(short x, short y) {
 /// @brief Ask the player for confirmation before attacking an acidic monster
 /// @param hitList the creature(s) getting attacked
 /// @return true to abort the attack
-static boolean abortAttackAgainstAcidicTarget(const creature *hitList[8]) {
+static boolean abortAttackAgainstAcidicTarget(creature *hitList[8]) {
     short i;
     char monstName[COLS], weaponName[COLS];
     char buf[COLS*3];
@@ -597,7 +606,7 @@ static boolean abortAttackAgainstAcidicTarget(const creature *hitList[8]) {
 /// @brief Ask the player for confirmation before attacking a discordant ally
 /// @param hitList the creature(s) getting attacked
 /// @return true to abort the attack
-static boolean abortAttackAgainstDiscordantAlly(const creature *hitList[8]) {
+static boolean abortAttackAgainstDiscordantAlly(creature *hitList[8]) {
 
     for (int i=0; i<8; i++) {
         if (hitList[i]
@@ -623,7 +632,7 @@ static boolean abortAttackAgainstDiscordantAlly(const creature *hitList[8]) {
 /// hallucinating (but not telepathic).
 /// @param hitList the creature(s) getting attacked
 /// @return true to abort the attack
-static boolean abortAttack(const creature *hitList[8]) {
+static boolean abortAttack(creature *hitList[8]) {
 
     // too bad so sad if you're confused or hallucinating (but not telepathic)
     if (player.status[STATUS_CONFUSED]
@@ -647,7 +656,7 @@ static boolean abortAttack(const creature *hitList[8]) {
 boolean handleWhipAttacks(creature *attacker, enum directions dir, boolean *aborted) {
     bolt theBolt;
     creature *defender;
-    const creature *hitList[8] = {0};
+    creature *hitList[8] = {0};
 
     const char boltChar[DIRECTION_COUNT] = "||~~\\//\\";
 
@@ -690,7 +699,7 @@ boolean handleWhipAttacks(creature *attacker, enum directions dir, boolean *abor
         attacker->bookkeepingFlags &= ~MB_SUBMERGED;
         theBolt = boltCatalog[BOLT_WHIP];
         theBolt.theChar = boltChar[dir];
-        zap(originLoc, targetLoc, &theBolt, false, false);
+        zap(originLoc, targetLoc, &theBolt, false);
         return true;
     }
     return false;
@@ -703,7 +712,7 @@ boolean handleWhipAttacks(creature *attacker, enum directions dir, boolean *abor
 // (in which case the player/monster should move instead).
 boolean handleSpearAttacks(creature *attacker, enum directions dir, boolean *aborted) {
     creature *defender;
-    const creature *hitList[8] = {0};
+    creature *hitList[8] = {0};
     short range = 2, i = 0, h = 0;
     boolean proceed = false, visualEffect = false;
 
@@ -807,7 +816,7 @@ boolean handleSpearAttacks(creature *attacker, enum directions dir, boolean *abo
     return false;
 }
 
-static void buildFlailHitList(const short x, const short y, const short newX, const short newY, const creature *hitList[16]) {
+static void buildFlailHitList(const short x, const short y, const short newX, const short newY, creature *hitList[16]) {
     short mx, my;
     short i = 0;
 
@@ -855,7 +864,7 @@ boolean playerMoves(short direction) {
     short newX, newY, newestX, newestY;
     boolean playerMoved = false, specialAttackAborted = false, anyAttackHit = false;
     creature *defender = NULL, *tempMonst = NULL;
-    const creature *hitList[16] = {NULL};
+    creature *hitList[16] = {NULL};
     char monstName[COLS];
     char buf[COLS*3];
     const int directionKeys[8] = {UP_KEY, DOWN_KEY, LEFT_KEY, RIGHT_KEY, UPLEFT_KEY, DOWNLEFT_KEY, UPRIGHT_KEY, DOWNRIGHT_KEY};
@@ -1496,13 +1505,13 @@ void calculateDistances(short **distanceMap, short destinationX, short destinati
 // Always rolls downhill on the distance map.
 // If monst is provided, do not return a direction pointing to
 // a cell that the monster avoids.
-short nextStep(short **distanceMap, pos target, creature *monst, boolean preferDiagonals) {
+short nextStep(short **distanceMap, pos target, const creature *monst, boolean preferDiagonals) {
     short newX, newY, bestScore;
     enum directions dir, bestDir;
     creature *blocker;
     boolean blocked;
 
-    brogueAssert(coordinatesAreInMap(x, y));
+    brogueAssert(coordinatesAreInMap(target.x, target.y));
 
     bestScore = 0;
     bestDir = NO_DIRECTION;
@@ -1786,11 +1795,11 @@ void getLocationFlags(const short x, const short y,
     }
 }
 
-void populateCreatureCostMap(short **costMap, creature *monst) {
+void populateCreatureCostMap(short **costMap, const creature *monst) {
     short i, j, unexploredCellCost;
     creature *currentTenant;
     item *theItem;
-    unsigned long tFlags, cFlags;
+    unsigned long tFlags, tmFlags, cFlags;
 
     unexploredCellCost = 10 + (clamp(rogue.depthLevel, 5, 15) - 5) * 2;
 
@@ -1801,7 +1810,7 @@ void populateCreatureCostMap(short **costMap, creature *monst) {
                 continue;
             }
 
-            getLocationFlags(i, j, &tFlags, NULL, &cFlags, monst == &player);
+            getLocationFlags(i, j, &tFlags, &tmFlags, &cFlags, monst == &player);
 
             if ((tFlags & T_OBSTRUCTS_PASSABILITY)
                  && (!cellHasTMFlag((pos){ i, j }, TM_IS_SECRET) || (discoveredTerrainFlagsAtLoc((pos){ i, j }) & T_OBSTRUCTS_PASSABILITY) || monst == &player)) {
@@ -1849,7 +1858,10 @@ void populateCreatureCostMap(short **costMap, creature *monst) {
             }
 
             if ((cFlags & KNOWN_TO_BE_TRAP_FREE)
-                || (monst != &player && monst->creatureState != MONSTER_ALLY)) {
+                || (monst != &player && monst->creatureState != MONSTER_ALLY)
+                || monst->status[STATUS_LEVITATING]) {
+                // Traps can't be triggered while levitating, so there's no reason to prefer
+                // known trap-free cells.
 
                 costMap[i][j] = 10;
             } else {
@@ -1869,6 +1881,23 @@ void populateCreatureCostMap(short **costMap, creature *monst) {
             }
 
             if (monst == &player) {
+                // Steer around magical glyphs: stepping on one sets off its machine,
+                // and a mirrored totem may then beckon the player into lava.
+                if (pmap[i][j].layers[DUNGEON] == MACHINE_GLYPH
+                    || pmap[i][j].layers[DUNGEON] == MACHINE_GLYPH_INACTIVE) {
+                    costMap[i][j] += 20;
+                }
+
+                // Steer around shallow water and bog: eels, krakens and bog monsters
+                // can lurk submerged there and strike without warning. This is only a
+                // preference, so a route through the water is still taken when there is
+                // no reasonable way around. Submerged monsters cannot reach a levitating
+                // player, so there is nothing to avoid then.
+                if ((tmFlags & TM_ALLOWS_SUBMERGING)
+                    && !player.status[STATUS_LEVITATING]) {
+                    costMap[i][j] += 20;
+                }
+
                 theItem = itemAtLoc((pos){ i, j });
                 if (theItem && (theItem->flags & ITEM_PLAYER_AVOIDS)) {
                     costMap[i][j] += 10;
@@ -1878,7 +1907,7 @@ void populateCreatureCostMap(short **costMap, creature *monst) {
     }
 }
 
-enum directions adjacentFightingDir() {
+enum directions adjacentFightingDir(void) {
     if (cellHasTerrainFlag(player.loc, T_OBSTRUCTS_PASSABILITY)) {
         return NO_DIRECTION;
     }
@@ -1920,6 +1949,12 @@ void getExploreMap(short **map, boolean headingToStairs) {// calculate explore m
                     costMap[i][j] = 1;
                     map[i][j] = exploreGoalValue(i, j);
                 }
+            } else if (pmap[i][j].layers[DUNGEON] == MACHINE_GLYPH
+                       || pmap[i][j].layers[DUNGEON] == MACHINE_GLYPH_INACTIVE) {
+                // Autoexplore never steps on a known magical glyph: it could set off a mirrored
+                // totem that beckons the player into lava. Areas reachable only across glyphs
+                // are left for the player to explore manually.
+                costMap[i][j] = PDS_FORBIDDEN;
             } else if (theItem
                        && !monsterAvoids(&player, (pos){i, j})) {
                 if (theItem->flags & ITEM_PLAYER_AVOIDS) {

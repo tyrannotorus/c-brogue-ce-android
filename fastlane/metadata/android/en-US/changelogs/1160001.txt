@@ -1,0 +1,3 @@
+- Updated to Brogue CE 1.16
+- New feats: Mirror Image and Esoteric
+- Games in progress from 1.15 can't be resumed
