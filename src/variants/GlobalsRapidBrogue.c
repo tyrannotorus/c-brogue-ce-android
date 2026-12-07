@@ -972,8 +972,8 @@ const char *mainMenuTitle_RapidBrogue =
                          ####                                       ";
 
 #define RAPID_BROGUE_MAJOR 1
-#define RAPID_BROGUE_MINOR 7
-#define RAPID_BROGUE_PATCH 1
+#define RAPID_BROGUE_MINOR 8
+#define RAPID_BROGUE_PATCH 0
 
 // Brogue version: what the user sees in the menu and title
 #define RAPID_BROGUE_VERSION_STRING "RB " STRINGIFY(RAPID_BROGUE_MAJOR) "." STRINGIFY(RAPID_BROGUE_MINOR) "." STRINGIFY(RAPID_BROGUE_PATCH) BROGUE_EXTRA_VERSION
@@ -995,7 +995,7 @@ strings, but they are equal (rogue.patchLevel is set to 0).
 
 // Dungeon version - the earliest version where each seed creates a dungeon identical
 // to that in the current version. Used in seed catalog output.
-#define RAPID_BROGUE_DUNGEON_VERSION_STRING "RB 1.5"
+#define RAPID_BROGUE_DUNGEON_VERSION_STRING "RB 1.8"
 
 // Version shown in ./brogue --version
 const char *rapidBrogueVersion = RAPID_BROGUE_VERSION_STRING;

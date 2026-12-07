@@ -1399,9 +1399,6 @@ static boolean anyoneWantABite(const creature *decedent) {
     short candidates, randIndex, i;
     short **grid;
     boolean success = false;
-    boolean *ourBolts;
-
-    ourBolts = (boolean *)calloc(gameConst->numberBoltKinds, sizeof(boolean));
 
     candidates = 0;
     if ((!(decedent->info.abilityFlags & LEARNABLE_ABILITIES)
@@ -1413,6 +1410,8 @@ static boolean anyoneWantABite(const creature *decedent) {
 
         return false;
     }
+
+    boolean *ourBolts = (boolean *)calloc(gameConst->numberBoltKinds, sizeof(boolean));
 
     grid = allocGrid();
     for (creatureIterator it = iterateCreatures(monsters); hasNextCreature(it);) {

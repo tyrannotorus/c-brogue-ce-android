@@ -261,9 +261,14 @@ static void _gameLoop(void) {
     if (!path || chdir(path) != 0) {
         fprintf(stderr, "Failed to find or change to the save directory\n");
         exit(EXIT_STATUS_FAILURE_PLATFORM_ERROR);
+    } else {
+        // Load settings from the new directory
+        loadSettingsFromConfig();
+        setGraphicsMode(graphicsMode);
     }
     fprintf(stderr, "Save path: %s\n", path);
     free(path);
+
 #endif
 
     if (SDL_Init(SDL_INIT_VIDEO) < 0) sdlfatal(__FILE__, __LINE__);

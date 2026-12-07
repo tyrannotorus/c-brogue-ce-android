@@ -1,3 +1,103 @@
+1.16
+====
+
+Maintainers:
+    tmewett, brturn, nstoddard, flend, zenzombie
+
+Contributors:
+    fefezey, HangryHippo, Hectocotylus, pineyellow
+
+New contributors!
+    0anes0, angeliszotis, AyaanTajwar, Beehtrix, drwjf, edan-ais,
+    esbudylin, HelloItsJustin, ian0318git, mvanhorn, rehannayeem0786,
+    sethhoward, Sreevalli20, vansh-nagar
+
+Playtesting:
+    Shout-out to HdotCrinkle; 46 issues and counting, amazing work!
+    aenchevich, brick2face, EliotTexK, ElLutzo, HangryHippo,
+    kaba2, KeronCyst, Nethacknoob, pineyellow, SeymourJ,
+    sszigeti, Stormigan, synth-ruiner, Z3KKEN
+
+**NOTE:** Dungeon generation has changed due to bug fixes, some seeds will differ between v1.15 and v1.16.
+
+New Feats:
+
+- Added the `Mirror Image` feat: clone yourself.
+- Added the `Esoteric` feat: teach an allied kraken to fly.
+
+Gameplay Balance:
+
+- Adjusted ally behavior to better avoid invulnerable monsters.
+- Allies don't follow the player into chasms unless they're guaranteed to survive the fall.
+- A captive freed by beckoning or teleportation now drops its item where it lands, instead of leaving it in its cage or shackles.
+- A shackled captive that falls to the level below is freed and becomes your ally.
+- Monsters guarding a captive no longer attack it while it is paralyzed, which could accidentally kill it.
+- Clones created by a wand of plenty now retain the special form carried by the original monster (eg. Phoenix).
+- A staff of obstruction now blocks explosions from passing through.
+- An unidentified staff of healing or wand of domination on a target at full health will not auto-identify.
+- A polymorphed monster is disassociated from its packmates; they will no longer cast spells like protection on the polymorphed monster, and any spectral blades of a polymorphed goblin conjurer will dissipate.
+- Monsters stuck in webs can no longer swap places with other monsters.
+- Entranced monsters trapped in webs now try to break free when the player moves.
+- Falling to a new depth now breaks paralysis (for player and monsters).
+- After being hit by an explosion, players are guaranteed to get at least 5 turns of explosion immunity.
+- Negation charm descriptions now state the correct effect distance.
+- The negation and shattering waves now cover a rounder area.
+- Armor of absorption no longer identifies if an attack deals no damage.
+- Zombies can no longer be explosive or infested.
+- The Amulet, lumenstones, and The Warden are no longer destroyed by a chasm (spawned by a potion of descent) on the deepest depth, but are instead teleported elsewhere.
+- Anti-grinding: Being paralyzed consumes nutrition at 1/5 rate and does not incrementally identify armor or rings.
+- Anti-grinding: Starving for too long will ramp up starvation damage, and take a long time to ramp back down.
+
+Quality of Life:
+
+- Game settings are saved to a persistent configuration file (eg. game variant, graphics, color effects, stealth range).
+- Monsters now report bolt damage instead of melee damage for some creatures (eg. flame turret).
+- Full armor ratings (with the fractional part) are now displayed in item descriptions.
+- Screenshots are now taken with F2 instead of the comma key, and F2 is listed in the in-game help screen.
+- The --no-gpu option now also turns off high-DPI rendering, as its description says.
+- Thrown items, and unidentified wands and staffs, now always use the path shown on screen.
+- When targeting a wand of beckoning at a tile behind a monster, the monster will now be beckoned along the exact path shown on screen.
+- Autoexplore never steps on known magical glyphs.
+- Mouse travel also preferentially avoids glyphs.
+- Autoexplore and travel ignore tile memory while levitating since traps cannot be triggered.
+- Autoexplore and travel prefer to go around shallow water and bog unless levitating.
+
+Fixed bugs:
+
+- Charms and staffs of protection above +18 no longer behave unpredictably (previously they could overflow and turn negative).
+- Fixed missing main menu arrows when graphical tiles are enabled.
+- Fixed newly appeared monsters visually disappearing when non-movement commands were issued.
+- Fixed a possible crash when an item with a long name lands on a pressure plate.
+- Fixed annotations in recordings not being shown when they were made on a turn where the player changed depth.
+- Fixed terminal (curses) build occasionally hanging on startup for a long time.
+- Fixed a bug in which enchanting items sometimes identified them.
+- Foliage no longer grows on top of a trap (this blocked thrown items from triggering them).
+- Fixed monster descriptions to correctly display "regenerates quickly" only for monsters with fast-regeneration.
+- Fixed an issue where only wizard mode victories were saved in the run history file.
+- Fixed an issue in score calculation; lumenstone stacks were counted instead of individual lumenstones.
+- Fixed armor ratings that end in 0.25 and 0.75 being equivalent to that armor rating minus 0.25.
+- You can no longer be pushed into a machine room by monsters entering from the stairs.
+- Fixed a rare issue where bog monsters may spawn in statues.
+- Fixed a bug where filling the level with conjured blades would crash the game.
+- Fixed out of sync when the "call" command was used frequently (won't fix existing recordings, sorry).
+- Fixed "call" command not being loaded from saved games when it's the last command done before saving.
+- Fixed a bug that applied the wrong mutation to some creatures created in wizard mode.
+- Fixed a bug that caused unexpected behavior when cancelling menu selections in wizard mode.
+- Fixed monsters occasionally starting to hunt you from just outside your stealth range when moving into shadow.
+- A kraken knocked onto dry land can no longer seize or attack targets which remain in water nearby.
+- Sentinel generation no longer loses sentinels to lake boundary cleanup that removes floor tiles beneath them.
+- Fixed polymorphed monsters not regenerating.
+- Fixed an issue where polymorphing a monster did not clear its old poison and weakness stacks.
+- Fixed incorrect levitation-expiry warnings after a key extends a bridge over a chasm.
+- Fixed an issue where the message "you are no longer on fire." could appear twice for the same fire.
+- Fixed a rare bug where the key in an item library could also open another item's cage, letting you take two items.
+- The player no longer gets a free turn after automatically eating food when starving.
+- Random monster spawns no longer appear inside campsites.
+- Fixed the Paladin feat incorrectly allowing attacks on some unaware or fleeing creatures.
+- Fixed a bug that could teleport a monster several tiles when it was swapped by another monster onto a tile it preferred to avoid, such as brimstone.
+- Fixed an exploit which allowed players to clone allies using a weapon of plenty against discordant allies.
+
+
 1.15.1
 ======
 
