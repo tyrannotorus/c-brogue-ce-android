@@ -1,35 +1,23 @@
-Brogue CE (Android)
-=========
-This is a personal modern fork of Brogue CE built for Android.
-You may play it. It is unsupported. Pull requests welcome.
-
-### Changes:
-- Mobile-friendly Title Screen (just tap to play).
-- Brogue dungeon is scaled to 2x.
-- In-game Brogue menus remain at 1x.
-- Android Menu overlay, including a mouse toggle, and inventory screen for better readability.
-- Swipe gestures for movement. Two-fingers to drag map.
-
-### APK Releases:
-- Get them here!
-  https://github.com/tyrannotorus/c-brogue-ce-android/releases
-  
-### Dev Disclaimer:
-While I am an experienced developer, note this is a personal-use project that's been human-directed as far as top-down architecture but 100% slop-coded. Thus beware when forking. Here be dragons.
-
-### Screenshots:
-
+# Brogue CE
+Brogue CE is a native Android port of [Brogue CE](https://github.com/BrogueCE/BrogueCE), which is the community-maintained successor to Brian "Pender" Walker's [Brogue](https://sites.google.com/site/broguegame/). It focuses primarily on a modern, mobile-friendly experience.
 <img width="2340" height="1080" alt="Screenshot_20260428_202506_Brogue CE Android" src="https://github.com/user-attachments/assets/02d7cbad-9421-4754-b96c-03be73f282d4" />
-
 <img width="2340" height="1080" alt="Screenshot_20260428_202531_Brogue CE Android" src="https://github.com/user-attachments/assets/5ac54dfb-925f-419c-9e4f-f9e99b61abb2" />
-
 <img width="2340" height="1080" alt="Screenshot_20260428_202550_Brogue CE Android" src="https://github.com/user-attachments/assets/bf6ae647-1be6-470c-8172-5f5ec94860f9" />
-
 <img width="2340" height="1080" alt="Screenshot_20260428_202723_Brogue CE Android" src="https://github.com/user-attachments/assets/c6b89f44-46d7-4242-b9f6-4a92e5e77347" />
-
 <img width="2340" height="1080" alt="Screenshot_20260428_202838_Brogue CE Android" src="https://github.com/user-attachments/assets/dd20d48d-201d-4022-b19f-062a5349c7bd" />
-
 <img width="2340" height="1080" alt="Screenshot_20260428_203516_Brogue CE Android" src="https://github.com/user-attachments/assets/d0604f40-c2ac-4687-8975-8fb0a19c0231" />
+
+# Features
+- Up to date with Brogue CE 16
+- Effortless, mobile-friendly UI/UX experience
+- Modifiable, on-screen, easy actions toolbar
+- Swipe gestures and D-Pad control schemes
+
+# Supported Platforms
+- Android 7.0+
+
+# Installation
+- Brogue CE is installable via [F-Droid](https://f-droid.org/), or downloadable for manual install via the [Releases](https://github.com/tyrannotorus/c-brogue-ce-android/releases) page.
 
 Brogue CE
 =========
