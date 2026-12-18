@@ -13,6 +13,7 @@ Brogue CE is a native Android port of [Brogue CE](https://github.com/BrogueCE/Br
 - Effortless, mobile-friendly UI/UX experience
 - Modifiable, on-screen, easy actions toolbar
 - Swipe gestures and D-Pad control schemes
+- Community stats to see wins/deaths per-seed
 
 # Supported Platforms
 - Android 7.0+
