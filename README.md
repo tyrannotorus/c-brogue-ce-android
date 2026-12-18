@@ -1,5 +1,6 @@
 # Brogue CE
 Brogue CE is a native Android port of [Brogue CE](https://github.com/BrogueCE/BrogueCE), which is the community-maintained successor to Brian "Pender" Walker's [Brogue](https://sites.google.com/site/broguegame/). It focuses primarily on a modern, mobile-friendly experience.
+
 <img width="2340" height="1080" alt="Screenshot_20260428_202506_Brogue CE Android" src="https://github.com/user-attachments/assets/02d7cbad-9421-4754-b96c-03be73f282d4" />
 <img width="2340" height="1080" alt="Screenshot_20260428_202531_Brogue CE Android" src="https://github.com/user-attachments/assets/5ac54dfb-925f-419c-9e4f-f9e99b61abb2" />
 <img width="2340" height="1080" alt="Screenshot_20260428_202550_Brogue CE Android" src="https://github.com/user-attachments/assets/bf6ae647-1be6-470c-8172-5f5ec94860f9" />
